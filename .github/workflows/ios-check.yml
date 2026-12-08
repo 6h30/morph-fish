@@ -1,0 +1,37 @@
+name: iOS check build
+
+# Xuất và dựng thử trên macOS, KHÔNG ký, không cần tài khoản Apple. Chạy tay để kiểm tra sau khi sửa.
+on:
+  workflow_dispatch: {}
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  check:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and the iOS export template
+        run: |
+          B="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          curl -sSfL -o "$RUNNER_TEMP/godot.zip" "$B/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -sSfL -o "$RUNNER_TEMP/templates.tpz" "$B/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          T="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$T"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" "templates/ios.zip" "templates/version.txt" -d "$T"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      - name: Export the Xcode project
+        run: |
+          mkdir -p build/ios
+          "$GODOT" --headless --path . --import
+          "$GODOT" --headless --path . --export-release iOS build/ios/MorphFish.xcodeproj
+          test -d build/ios/MorphFish.xcodeproj
+
+      - name: Build without signing
+        run: |
+          xcodebuild -project build/ios/MorphFish.xcodeproj -scheme MorphFish -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build

@@ -1,0 +1,8 @@
+[gd_resource type="Theme" load_steps=3 format=3]
+
+[ext_resource type="FontVariation" path="res://fonts/body.tres" id="1"]
+[ext_resource type="FontVariation" path="res://fonts/display.tres" id="2"]
+
+[resource]
+default_font = ExtResource("1")
+Button/fonts/font = ExtResource("2")

@@ -1,0 +1,111 @@
+name: iOS release (TestFlight / App Store)
+
+# Xuất dự án Xcode bằng Godot trên máy macOS của GitHub, ký bằng khóa API App Store Connect rồi tải lên.
+# Cần 4 secret trong repo (xem IOS-SETUP.md): APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Số build (số nguyên, mỗi lần tải lên phải tăng)"
+        default: "1"
+      version_name:
+        description: "Phiên bản hiển thị"
+        default: "1.0.0"
+      upload:
+        description: "Tải lên App Store Connect (bỏ chọn để chỉ lấy file .ipa)"
+        type: boolean
+        default: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  ios:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secrets are there
+        env:
+          T: ${{ secrets.APPLE_TEAM_ID }}
+          K: ${{ secrets.ASC_KEY_ID }}
+          I: ${{ secrets.ASC_ISSUER_ID }}
+          P: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          for v in T K I P; do
+            if [ -z "${!v}" ]; then echo "A repository secret is missing (see IOS-SETUP.md)."; exit 1; fi
+          done
+
+      - name: Install Godot and the iOS export template
+        run: |
+          B="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          curl -sSfL -o "$RUNNER_TEMP/godot.zip" "$B/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -sSfL -o "$RUNNER_TEMP/templates.tpz" "$B/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          T="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$T"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" "templates/ios.zip" "templates/version.txt" -d "$T"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      - name: Export the Xcode project
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          sed -i '' "s/XXXXXXXXXX/$TEAM/; s|^application/short_version=.*|application/short_version=\"$VERSION_NAME\"|; s|^application/version=.*|application/version=\"$BUILD_NUMBER\"|" export_presets.cfg
+          mkdir -p build/ios
+          "$GODOT" --headless --path . --import
+          "$GODOT" --headless --path . --export-release iOS build/ios/MorphFish.xcodeproj
+          test -d build/ios/MorphFish.xcodeproj
+
+      - name: Prepare the App Store Connect key
+        env:
+          P: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          printf '%s' "$P" | tr -d '[:space:]' > "$RUNNER_TEMP/key.b64"
+          python3 -c "import base64,sys; open(sys.argv[2],'wb').write(base64.b64decode(open(sys.argv[1]).read()))" "$RUNNER_TEMP/key.b64" "$RUNNER_TEMP/AuthKey.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Archive
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -project build/ios/MorphFish.xcodeproj -scheme MorphFish -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/MorphFish.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Export and upload
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          DEST: ${{ inputs.upload && 'upload' || 'export' }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DEST</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/MorphFish.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.upload }}
+        with:
+          name: MorphFish-ios-ipa
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: error

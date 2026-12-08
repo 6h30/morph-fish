@@ -1,0 +1,9 @@
+.godot/
+out/
+build/
+art/*.zip
+override.cfg
+*.p8
+*.keystore
+*_NGHIEN_CUU.md
+GPT_YEU_CAU_HINH.md
