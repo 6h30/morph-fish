@@ -20,9 +20,9 @@ static func goal_text(i: int) -> String:
 	var L: Dictionary = LEVELS[i]
 	match L.goal:
 		"size":
-			return "Lớn đến cỡ %d" % L.n
+			return TranslationServer.translate("Lớn đến cỡ %d") % L.n
 		"eat":
-			return "Ăn %d con cá" % L.n
+			return TranslationServer.translate("Ăn %d con cá") % L.n
 		"boss":
-			return "Hạ %s" % SpeciesDB.BOSSES[L.boss].display_name
+			return TranslationServer.translate("Hạ %s") % TranslationServer.translate(SpeciesDB.BOSSES[L.boss].display_name)
 	return ""

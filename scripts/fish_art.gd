@@ -29,37 +29,41 @@ static func get_tex(file: String) -> Texture2D:
 	return _tex[k]
 
 
-static func _strip(c: CanvasItem, tex: Texture2D, tops: PackedVector2Array, bots: PackedVector2Array, off: Vector2, col: Color) -> void:
+## Chỉ số tam giác cho dải 12 lát, lặp lại cho số bản sao cần vẽ (tạo một lần).
+static var _idx := {}
+
+
+static func _indices(n: int, copies: int) -> PackedInt32Array:
+	var k := n * 100 + copies
+	if not _idx.has(k):
+		var out := PackedInt32Array()
+		for c in copies:
+			var base := c * (n + 1) * 2
+			for i in n:
+				var a := base + i * 2
+				out.append_array(PackedInt32Array([a, a + 2, a + 3, a, a + 3, a + 1]))
+		_idx[k] = out
+	return _idx[k]
+
+
+## Vẽ thân uốn bằng MỘT lệnh, kể cả khi lặp nhiều bản lệch nhau để làm viền.
+static func _strip(c: CanvasItem, tex: Texture2D, tops: PackedVector2Array, bots: PackedVector2Array, offsets: PackedVector2Array, col: Color) -> void:
 	var n := tops.size() - 1
-	var cols := PackedColorArray([col, col, col, col])
-	for i in n:
-		var u0 := float(i) / n
-		var u1 := float(i + 1) / n
-		c.draw_primitive(
-			PackedVector2Array([tops[i] + off, tops[i + 1] + off, bots[i + 1] + off, bots[i] + off]),
-			cols,
-			PackedVector2Array([Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 1), Vector2(u0, 1)]),
-			tex)
-
-
-## Bản trắng đặc cùng hình dạng (giữ độ trong suốt), dùng để vẽ viền. Tạo một lần mỗi hình.
-static func _silhouette(tex: Texture2D) -> Texture2D:
-	var k := "s:" + tex.resource_path
-	if not _tex.has(k):
-		var img := tex.get_image()
-		if img.is_compressed():
-			img.decompress()
-		img.clear_mipmaps()
-		img.convert(Image.FORMAT_RGBA8)
-		var data := img.get_data()
-		for i in range(0, data.size(), 4):
-			data[i] = 255
-			data[i + 1] = 255
-			data[i + 2] = 255
-		var white := Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, data)
-		white.generate_mipmaps()
-		_tex[k] = ImageTexture.create_from_image(white)
-	return _tex[k]
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	points.resize(offsets.size() * (n + 1) * 2)
+	uvs.resize(points.size())
+	var v := 0
+	for off in offsets:
+		for i in n + 1:
+			var u := float(i) / n
+			points[v] = tops[i] + off
+			uvs[v] = Vector2(u, 0.0)
+			points[v + 1] = bots[i] + off
+			uvs[v + 1] = Vector2(u, 1.0)
+			v += 2
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), _indices(n, offsets.size()),
+		points, PackedColorArray([col]), uvs, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
 
 
 static func draw(c: CanvasItem, radius: float, facing: float, wag: float, body: Color, belly: Color, outline: Color, key := "", phase := NAN, amp := 0.3) -> void:
@@ -88,11 +92,13 @@ static func draw(c: CanvasItem, radius: float, facing: float, wag: float, body: 
 		if outline.a > 0.0 and maxf(outline.r, outline.g) > 0.5:
 			var danger := outline.g < 0.2
 			var thick := maxf(4.0, radius * 0.08) if danger else maxf(2.5, radius * 0.045)
-			var sil := _silhouette(tex)
-			var col := Color(outline, 1.0 if danger else 0.85)
-			for k in 8:
-				_strip(c, sil, tops, bots, Vector2.from_angle(TAU * k / 8.0) * thick, col)
-		_strip(c, tex, tops, bots, Vector2.ZERO, Color.WHITE)
+			var sil := get_tex("sil/" + String(FILES.get(key, key)))
+			if sil != null:
+				var ring := PackedVector2Array()
+				for k in 8:
+					ring.append(Vector2.from_angle(TAU * k / 8.0) * thick)
+				_strip(c, sil, tops, bots, ring, Color(outline, 1.0 if danger else 0.85))
+		_strip(c, tex, tops, bots, PackedVector2Array([Vector2.ZERO]), Color.WHITE)
 		return
 	var line := maxf(3.0, radius * 0.1)
 	var tail_base := Vector2(-radius * 1.1 * facing, 0.0)

@@ -160,10 +160,10 @@ func _ready() -> void:
 	fish.add_child(cam)
 
 	eco.endangered.connect(func(s: Species) -> void:
-		_announce("%s sắp tuyệt chủng!" % s.display_name)
+		_announce(tr("%s sắp tuyệt chủng!") % tr(s.display_name))
 		Sfx.play("warn"))
 	eco.extinct.connect(func(s: Species) -> void:
-		_announce("%s đã tuyệt chủng!" % s.display_name)
+		_announce(tr("%s đã tuyệt chủng!") % tr(s.display_name))
 		Sfx.play("warn", -3.0, 0.7))
 
 	_build_hud()
@@ -171,7 +171,7 @@ func _ready() -> void:
 	_populate_initial()
 	Sfx.start_ambient()
 	if lv >= 0:
-		_announce("Màn %d: %s" % [lv + 1, L.name])
+		_announce(tr("Màn %d: %s") % [lv + 1, tr(L.name)])
 	if OS.get_cmdline_user_args().has("--eco"):  # debug: xem ô loài nguy cấp
 		eco.health[SpeciesDB.ALL[0]] = 0.4
 		eco.health[SpeciesDB.ALL[1]] = 0.1
@@ -382,7 +382,7 @@ func _announce(text: String) -> void:
 
 func _process(delta: float) -> void:
 	var depth_m := fish.position.y / PX_PER_METER
-	depth_label.text = "Sâu %d m  ·  Cỡ %d" % [int(depth_m), int(fish.base_radius)]
+	depth_label.text = tr("Sâu %d m  ·  Cỡ %d") % [int(depth_m), int(fish.base_radius)]
 	satiety_bar.value = fish.satiety
 	_announce_t = maxf(0.0, _announce_t - delta)
 	announce_label.modulate.a = clampf(_announce_t, 0.0, 1.0)
@@ -425,15 +425,15 @@ func _check_goal() -> void:
 		return
 	match L.goal:
 		"size":
-			goal_label.text = "Mục tiêu: cỡ %d / %d" % [mini(int(fish.base_radius), L.n), L.n]
+			goal_label.text = tr("Mục tiêu: cỡ %d / %d") % [mini(int(fish.base_radius), L.n), L.n]
 			if fish.base_radius >= L.n:
-				_finish("Hoàn thành màn %d!" % (lv + 1), true)
+				_finish(tr("Hoàn thành màn %d!") % (lv + 1), true)
 		"eat":
-			goal_label.text = "Mục tiêu: ăn %d / %d" % [mini(stats.eaten, L.n), L.n]
+			goal_label.text = tr("Mục tiêu: ăn %d / %d") % [mini(stats.eaten, L.n), L.n]
 			if stats.eaten >= L.n:
-				_finish("Hoàn thành màn %d!" % (lv + 1), true)
+				_finish(tr("Hoàn thành màn %d!") % (lv + 1), true)
 		"boss":
-			goal_label.text = "Mục tiêu: hạ %s" % SpeciesDB.BOSSES[L.boss].display_name
+			goal_label.text = tr("Mục tiêu: hạ %s") % tr(SpeciesDB.BOSSES[L.boss].display_name)
 
 
 func _next_level() -> void:
@@ -654,7 +654,7 @@ func _check_boss_spawn(depth_m: float) -> void:
 			y = clampf(fish.position.y + (1000.0 if fish.position.y < (band_top + band_bottom) * 0.5 else -1000.0), band_top + 120.0, band_bottom - 120.0)
 		c.position = Vector2(randf_range(200.0, WORLD_WIDTH - 200.0), y)
 		add_child(c)
-		_announce("%s xuất hiện!" % b.display_name)
+		_announce(tr("%s xuất hiện!") % tr(b.display_name))
 		Sfx.play("boss")
 
 
@@ -750,12 +750,12 @@ func _on_boss_eaten(b: Species) -> void:
 		Save.boss_kills += 1
 	if lv >= 0:
 		if L.goal == "boss" and SpeciesDB.BOSSES[L.boss] == b:
-			_finish("Hạ gục %s!" % b.display_name, true)
+			_finish(tr("Hạ gục %s!") % tr(b.display_name), true)
 		return
 	if b.final_boss:
 		_finish("Chiến thắng! Bạn đã nuốt vua biển!", true)
 		return
-	_announce("Hạ gục %s!" % b.display_name)
+	_announce(tr("Hạ gục %s!") % tr(b.display_name))
 	Sfx.play("win", -4.0)
 	# Phần thưởng: một gen ngẫu nhiên chưa có.
 	var pool: Array[StringName] = []
@@ -831,11 +831,11 @@ func _finish(reason: String, victory: bool) -> void:
 	Save.best_depth = maxi(Save.best_depth, depth_m)
 	Save.best_size = maxi(Save.best_size, int(fish.base_radius))
 	Save.save_data()
-	var tail := "" if over_dark else "\n\nChạm để về màn hình chính"
+	var tail := "" if over_dark else tr("\n\nChạm để về màn hình chính")
 	var sub := ""
 	if lv >= 0 and victory:
-		sub = "\nSao thêm: combo x%d · dưới %d giây" % [LevelDB.COMBO_STAR, int(L.par)]
-	over_label.text = "%s%s\n\nCỡ %d · sâu %d m\nĐã ăn %d · combo cao nhất x%d\n\n+%d điểm tiến hóa%s" % [reason, sub, int(fish.base_radius), depth_m, stats.eaten, stats.max_combo, ep, tail]
+		sub = tr("\nSao thêm: combo x%d · dưới %d giây") % [LevelDB.COMBO_STAR, int(L.par)]
+	over_label.text = tr("%s%s\n\nCỡ %d · sâu %d m\nĐã ăn %d · combo cao nhất x%d\n\n+%d điểm tiến hóa%s") % [tr(reason), sub, int(fish.base_radius), depth_m, stats.eaten, stats.max_combo, ep, tail]
 	over_label.visible = true
 	over_panel.visible = over_dark
 	over_time = 0.0

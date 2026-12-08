@@ -21,6 +21,7 @@ var boss_kills := 0
 var runs := 0
 var tutorial_done := false
 var muted := false
+var lang := ""  # "" = theo ngôn ngữ máy, "vi" hoặc "en"
 var stars: Array = [0, 0, 0, 0, 0, 0]  # sao đã đạt ở từng màn (0 = chưa qua)
 var play_level := 0  # màn sắp chơi: 0..5, -1 = lặn vô tận (không lưu)
 
@@ -108,7 +109,7 @@ func save_data() -> void:
 	var d := {
 		"ep": ep, "discovered": discovered, "owned_start": owned_start, "start_gene": start_gene,
 		"lvl_size": lvl_size, "lvl_hunger": lvl_hunger, "lvl_slot": lvl_slot,
-		"tutorial_done": tutorial_done, "muted": muted, "best_depth": best_depth, "best_size": best_size, "boss_kills": boss_kills, "runs": runs, "stars": stars,
+		"tutorial_done": tutorial_done, "muted": muted, "lang": lang, "best_depth": best_depth, "best_size": best_size, "boss_kills": boss_kills, "runs": runs, "stars": stars,
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
@@ -137,6 +138,7 @@ func load_data() -> void:
 	runs = int(d.get("runs", 0))
 	tutorial_done = bool(d.get("tutorial_done", false))
 	muted = bool(d.get("muted", false))
+	lang = String(d.get("lang", ""))
 	var st: Array = d.get("stars", [])
 	for i in mini(st.size(), stars.size()):
 		stars[i] = int(st[i])

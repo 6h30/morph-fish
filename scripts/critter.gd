@@ -43,7 +43,8 @@ func _process(delta: float) -> void:
 		stun -= delta
 		velocity = velocity.lerp(Vector2.ZERO, 1.0 - exp(-8.0 * delta))
 		position += velocity * delta
-		queue_redraw()
+		if _on_screen():
+			queue_redraw()
 		return
 	var threat: Node2D = null
 	var threat_gap := INF
@@ -100,7 +101,8 @@ func _process(delta: float) -> void:
 	position.y = clampf(position.y, radius, world_depth - radius)
 	if absf(velocity.x) > 20.0:
 		facing = signf(velocity.x)
-	queue_redraw()
+	if _on_screen():
+		queue_redraw()
 
 
 ## Đẩy nhẹ cá ra khỏi tường và giữ cá trong tầng nước của loài.
@@ -134,6 +136,13 @@ func _outline_color() -> Color:
 			return Color(0.95, 0.15, 0.15)
 		return Color(0.98, 0.85, 0.15)
 	return Color(0.08, 0.12, 0.2)
+
+
+## Cá ở ngoài màn hình thì khỏi vẽ lại (vẫn bơi bình thường).
+func _on_screen() -> bool:
+	var p := get_global_transform_with_canvas().origin
+	var m := radius * 6.0 * get_viewport().get_canvas_transform().get_scale().x + 40.0
+	return get_viewport_rect().grow(m).has_point(p)
 
 
 func _draw() -> void:

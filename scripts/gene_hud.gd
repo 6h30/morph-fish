@@ -63,7 +63,7 @@ func accept_offer(slot: int = -1) -> void:
 	else:
 		picking = true
 		return
-	_show_toast("Nhận gen: %s" % GeneDB.get_gene(offer_id).display_name)
+	_show_toast(tr("Nhận gen: %s") % tr(GeneDB.get_gene(offer_id).display_name))
 	offer_id = &""
 	picking = false
 
@@ -164,10 +164,10 @@ func _draw() -> void:
 		var oi := FishArt.get_tex("gene_%s" % offer_id)
 		if oi != null:
 			draw_texture_rect(oi, Rect2(r.position + Vector2(r.size.x - 96.0, 8.0), Vector2(88, 88)), false)
-		var head := "Gen mới: %s" % g.display_name
-		var tail := "Chạm ô gen muốn thay" if picking else ("Chạm để nhận" if fish.genes.size() < fish.max_genes else "Chạm để chọn ô thay")
+		var head := tr("Gen mới: %s") % tr(g.display_name)
+		var tail := tr("Chạm ô gen muốn thay") if picking else (tr("Chạm để nhận") if fish.genes.size() < fish.max_genes else tr("Chạm để chọn ô thay"))
 		_text(head, r.position + Vector2(18, 46), 34, Color.WHITE)
-		_text(g.desc, r.position + Vector2(18, 86), 26, Color(1, 1, 1, 0.9), r.size.x - 36.0)
+		_text(tr(g.desc), r.position + Vector2(18, 86), 26, Color(1, 1, 1, 0.9), r.size.x - 36.0)
 		_text(tail, r.position + Vector2(18, 160), 24, Color(1.0, 0.92, 0.4))
 
 	if toast_t > 0.0:

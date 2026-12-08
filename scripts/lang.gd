@@ -1,0 +1,94 @@
+extends Node
+## Ngôn ngữ (autoload "Lang"). Chữ gốc trong code là tiếng Việt và cũng là khóa dịch.
+## Máy đặt tiếng Việt thì hiện tiếng Việt, còn lại hiện tiếng Anh; người chơi đổi được ở menu.
+
+const EN := {
+	# Loài cá
+	"Tép": "Shrimp", "Cá bống": "Goby", "Cá điện": "Electric fish", "Cá nóc": "Pufferfish",
+	"Cá vược": "Bass", "Mực": "Squid", "Cá thu": "Mackerel", "Cá mập": "Shark",
+	"Cá lồng đèn": "Anglerfish", "Mực khổng lồ": "Giant squid", "Cá mập khổng lồ": "Giant shark",
+	# Gen
+	"Búng tép": "Shrimp flick", "Vảy trơn": "Slick scales", "Hàm rộng": "Wide jaw",
+	"Dạ dày bền": "Iron stomach", "Giáp sần": "Rough armor", "Giật điện": "Zap",
+	"Phồng gai": "Spike puff", "Phun mực": "Ink cloud",
+	"Bấm để lao vút một đoạn ngắn": "Tap to dash a short way",
+	"Bơi nhanh hơn 12%": "Swim 12% faster",
+	"Ăn được cả cá chỉ nhỏ hơn mình một chút": "Eat fish only slightly smaller",
+	"Đói chậm hơn 35%": "Get hungry 35% slower",
+	"Tự chống một cú đớp chí mạng, 25 giây mới hồi": "Blocks one deadly bite (every 25 s)",
+	"Bấm để làm choáng cá xung quanh 2,5 giây": "Tap to stun nearby fish for 2.5 s",
+	"Bấm để phồng to 3 giây, đổi lại bơi chậm": "Tap: puff up for 3 s, but swim slower",
+	"Bấm để phun màn mực, cá săn không thấy bạn trong đó": "Tap: hide from hunters in ink",
+	"Nhận gen: %s": "Gene gained: %s",
+	"Gen mới: %s": "New gene: %s",
+	"Chạm ô gen muốn thay": "Tap the gene to replace",
+	"Chạm để nhận": "Tap to take it",
+	"Chạm để chọn ô thay": "Tap to choose a slot",
+	# Màn và vùng nước
+	"Vịnh nắng": "Sunny Bay", "Rạn san hô": "Coral Reef", "Hoàng hôn": "Twilight",
+	"Biển tối": "Dark Sea", "Hang mực": "Squid Cave", "Vực thẳm": "The Abyss",
+	"Vùng nắng": "Sunlit Zone",
+	"Lớn đến cỡ %d": "Grow to size %d",
+	"Ăn %d con cá": "Eat %d fish",
+	"Hạ %s": "Defeat the %s",
+	# Trong ván
+	"%s sắp tuyệt chủng!": "%s is nearly extinct!",
+	"%s đã tuyệt chủng!": "%s is extinct!",
+	"%s xuất hiện!": "%s appears!",
+	"Màn %d: %s": "Level %d: %s",
+	"Sâu %d m  ·  Cỡ %d": "Depth %d m  ·  Size %d",
+	"Xuống đáy, hạ vua biển": "Dive deep, beat the sea king",
+	"Mục tiêu: cỡ %d / %d": "Goal: size %d / %d",
+	"Mục tiêu: ăn %d / %d": "Goal: eat %d / %d",
+	"Mục tiêu: hạ %s": "Goal: defeat the %s",
+	"Hoàn thành màn %d!": "Level %d complete!",
+	"Hoàn thành!": "Complete!",
+	"Hạ gục %s!": "%s defeated!",
+	"Chiến thắng! Bạn đã nuốt vua biển!": "Victory! You ate the sea king!",
+	"Đói quá rồi!": "You starved!",
+	"Bị cá lớn ăn mất!": "A bigger fish ate you!",
+	"Chơi lại": "Retry", "Màn tiếp": "Next level", "Tiếp tục": "Resume", "Về menu": "Main menu",
+	"Âm thanh: TẮT": "Sound: OFF", "Âm thanh: BẬT": "Sound: ON",
+	"Chạm và kéo ngón tay để bơi": "Touch and drag to swim",
+	"Viền XANH: ăn được.  Dấu ! đỏ: chạy đi!": "GREEN outline: food.  Red ! : run!",
+	"Thanh cam là độ no. Hết thanh là chết đói, hãy ăn tiếp!": "The orange bar is food. Keep eating or you starve!",
+	"\n\nChạm để về màn hình chính": "\n\nTap to return to the menu",
+	"\nSao thêm: combo x%d · dưới %d giây": "\nBonus stars: combo x%d · under %d s",
+	"%s%s\n\nCỡ %d · sâu %d m\nĐã ăn %d · combo cao nhất x%d\n\n+%d điểm tiến hóa%s": "%s%s\n\nSize %d · depth %d m\nEaten %d · best combo x%d\n\n+%d evolution points%s",
+	# Menu
+	"Chọn màn": "Levels", "← Quay lại": "← Back", "Lặn vô tận": "Endless dive",
+	"Qua màn 2 để mở": "Beat level 2 to unlock", "Qua màn %d để mở": "Beat level %d to unlock",
+	"Điểm tiến hóa: %d": "Evolution points: %d",
+	"BƠI!  Màn %d": "SWIM!  Level %d",
+	"TIẾN HÓA": "EVOLVE", "CÁC MÀN": "LEVELS", "Tiến hóa": "Evolution",
+	"Cá to hơn": "Bigger fish", "Đói chậm": "Less hungry", "Ô gen 4": "4th gene slot",
+	"Gen xuất phát": "Starting gene",
+	"Ăn cá mang gen trong màn để mở khóa": "Eat gene fish in a level to unlock",
+	"TỐI ĐA": "MAX", "%d điểm": "%d pts", "ĐÃ CHỌN": "PICKED",
+}
+
+
+func _ready() -> void:
+	var en := Translation.new()
+	en.locale = "en"
+	for k: String in EN:
+		en.add_message(k, EN[k])
+	TranslationServer.add_translation(en)
+	var code: String = Save.lang
+	for a in OS.get_cmdline_user_args():  # debug: --lang=vi|en
+		if a.begins_with("--lang="):
+			code = a.substr(7)
+	if code == "":
+		code = "vi" if OS.get_locale_language() == "vi" else "en"
+	TranslationServer.set_locale(code)
+
+
+func is_english() -> bool:
+	return TranslationServer.get_locale().begins_with("en")
+
+
+## Đổi ngôn ngữ và nhớ lựa chọn.
+func toggle() -> void:
+	Save.lang = "vi" if is_english() else "en"
+	TranslationServer.set_locale(Save.lang)
+	Save.save_data()

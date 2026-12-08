@@ -48,3 +48,32 @@ Single-player offline game. No account, no login, no ads, no in-app purchases. T
 
 ## Ảnh chụp (iPhone 6.9"/6.7", 1290×2796)
 `store/ios/` 1_play → 5_evolve, tải theo thứ tự.
+
+## Bản tiếng Anh (thêm ngôn ngữ English (U.S.) ở App Store Connect)
+- Name: `Morph Fish: Eat and Evolve`
+- Subtitle: `Big fish eat small fish`
+- Keywords: `fish eat fish,big fish,feeding,ocean,evolution,survival,boss,offline,shark,grow,arcade`
+
+### Promotional text
+Dive deep as a tiny fish: eat, grow, steal your prey's genes and beat the bosses. Solo, offline, no ads.
+
+### Description
+You are a tiny fish in a big ocean. Eat smaller fish to grow, stay away from bigger ones, and don't go hungry.
+
+YOU ARE WHAT YOU EAT
+Eat gene fish to gain their powers: dash like a shrimp, zap, spray ink, puff up your spikes, open a wider jaw and more.
+
+BIGGER IS NOT ALWAYS STRONGER
+The bigger you get, the slower you swim and the faster you starve. A small fish with the right genes can still escape.
+
+THE SEA REMEMBERS
+Eat too much of one species and it disappears, along with the hunters that fed on it.
+
+- 6 levels from Sunny Bay to The Abyss, 3 bosses
+- Endless dive mode
+- Eating combos, 3 stars per level
+- Permanent upgrades with evolution points
+- One-finger controls, plays offline
+
+Dùng bản này cùng build có tiếng Anh trong game (build 3 trở lên). Chưa có ảnh chụp tiếng Anh: nếu để trống, App Store dùng ảnh tiếng Việt.
+Ghi chú cho người duyệt khi gửi build đó: Single-player offline game. No account, no login, no ads, no in-app purchases. The interface is in English or Vietnamese (follows the device language; switch with the VI/EN button on the home screen). Tap "SWIM!" to play, drag anywhere to swim; eat fish with a green outline and avoid fish with a red outline.

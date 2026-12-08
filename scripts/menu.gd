@@ -173,10 +173,10 @@ func _level_card(i: int) -> Button:
 	texts.add_theme_constant_override("separation", -4)
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(texts)
-	var title := _label("Lặn vô tận" if i < 0 else "%d. %s" % [i + 1, LevelDB.LEVELS[i].name], 34, Color.WHITE if open else Color(0.7, 0.78, 0.86))
+	var title := _label(tr("Lặn vô tận") if i < 0 else "%d. %s" % [i + 1, tr(LevelDB.LEVELS[i].name)], 34, Color.WHITE if open else Color(0.7, 0.78, 0.86))
 	var goal := "Xuống đáy, hạ vua biển" if i < 0 else LevelDB.goal_text(i)
 	if not open:
-		goal = "Qua màn 2 để mở" if i < 0 else "Qua màn %d để mở" % i
+		goal = tr("Qua màn 2 để mở") if i < 0 else tr("Qua màn %d để mở") % i
 	var sub := _label(goal, 25, Color(1.0, 0.9, 0.45) if open else Color(0.6, 0.7, 0.8))
 	for l: Label in [title, sub]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -223,7 +223,9 @@ func _build_home() -> void:
 	else:
 		logo_box.add_child(_label("Morph Fish", 72, Color(1.0, 0.75, 0.3)))
 
-	var ep := _label("Điểm tiến hóa: %d" % Save.ep, 38, Color(1.0, 0.92, 0.4))
+	_add_lang_button(logo_box)
+
+	var ep := _label(tr("Điểm tiến hóa: %d") % Save.ep, 38, Color(1.0, 0.92, 0.4))
 	ep.add_theme_color_override("font_outline_color", Color(0.0, 0.1, 0.2, 0.9))
 	ep.add_theme_constant_override("outline_size", 8)
 	_box.add_child(ep)
@@ -233,14 +235,14 @@ func _build_home() -> void:
 	_box.add_child(gap)
 
 	var nl := Save.next_level()
-	var play := _button("BƠI!  Màn %d" % (nl + 1), true, func(): _start(nl), 160, 60, true)
+	var play := _button(tr("BƠI!  Màn %d") % (nl + 1), true, func(): _start(nl), 160, 60, true)
 	_box.add_child(play)
 	play.resized.connect(func(): play.pivot_offset = play.size * 0.5)
 	var pt := play.create_tween().set_loops()
 	pt.tween_property(play, "scale", Vector2.ONE * 1.05, 0.7).set_trans(Tween.TRANS_SINE)
 	pt.tween_property(play, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE)
 
-	var evo_text := "TIẾN HÓA" + ("  +" if _can_buy_something() else "")
+	var evo_text := tr("TIẾN HÓA") + ("  +" if _can_buy_something() else "")
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 12)
 	_box.add_child(row2)
@@ -255,9 +257,23 @@ func _build_home() -> void:
 	_box.add_child(spacer)
 
 
+## Nút đổi ngôn ngữ ở góc phải trên; chữ trên nút là ngôn ngữ sẽ chuyển sang.
+func _add_lang_button(parent: Control) -> void:
+	var b := _button("VI" if Lang.is_english() else "EN", true, func():
+		Lang.toggle()
+		_go(0), 70, 28)
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.autowrap_mode = TextServer.AUTOWRAP_OFF
+	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b.offset_left = -88.0
+	b.offset_right = 0.0
+	b.offset_bottom = 70.0
+	parent.add_child(b)
+
+
 func _build_evolve() -> void:
 	_box.add_child(_label("Tiến hóa", 56, Color(1.0, 0.75, 0.3)))
-	_box.add_child(_label("Điểm tiến hóa: %d" % Save.ep, 40, Color(1.0, 0.92, 0.4)))
+	_box.add_child(_label(tr("Điểm tiến hóa: %d") % Save.ep, 40, Color(1.0, 0.92, 0.4)))
 
 	# Ba nâng cấp vĩnh viễn trên một hàng.
 	var row := HBoxContainer.new()
@@ -332,7 +348,7 @@ func _add_swimmers() -> void:
 
 
 func _upgrade(title: String, lvl: String, cost: int, maxed: bool, on_press: Callable, icon_file: String) -> Button:
-	var txt := "%s\n%s\n%s" % [title, lvl, "TỐI ĐA" if maxed else "%d điểm" % cost]
+	var txt := "%s\n%s\n%s" % [tr(title), lvl, tr("TỐI ĐA") if maxed else tr("%d điểm") % cost]
 	var b := _button(txt, not maxed and Save.ep >= cost, on_press, 220, 24)
 	b.icon = FishArt.get_tex(icon_file)
 	b.expand_icon = true
