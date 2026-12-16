@@ -77,3 +77,9 @@ Eat too much of one species and it disappears, along with the hunters that fed o
 
 Dùng bản này cùng build có tiếng Anh trong game (build 3 trở lên). Chưa có ảnh chụp tiếng Anh: nếu để trống, App Store dùng ảnh tiếng Việt.
 Ghi chú cho người duyệt khi gửi build đó: Single-player offline game. No account, no login, no ads, no in-app purchases. The interface is in English or Vietnamese (follows the device language; switch with the VI/EN button on the home screen). Tap "SWIM!" to play, drag anywhere to swim; eat fish with a green outline and avoid fish with a red outline.
+
+## Bản 1.0.2: thêm iPad (chuẩn bị 2026-12-16, CHƯA gửi Apple)
+- `export_presets.cfg`: `targeted_device_family=2` (iPhone + iPad, Xcode ra `TARGETED_DEVICE_FAMILY = "1,2"`). Info.plist tự có `UIRequiresFullScreen`, chỉ màn dọc, nên không phải làm đủ 4 hướng.
+- `scripts/menu.gd`: màn rộng hơn 720 thì nội dung giữ ở giữa. iPhone không đổi.
+- Ảnh iPad 13" (2064×2752): `store/ipad_13/en/` và `store/ipad_13/vi/`, 5 ảnh mỗi bộ, chụp bằng `tools/capture.tscn -- --size=2064x2752 --view=960x1280 --lang=en|vi` với bản lưu mẫu (đã trả lại bản lưu thật).
+- Còn lại: build mới số ≥5 (`1.0.2`) qua workflow iOS release, thử trên iPad thật, tạo phiên bản 1.0.2 trong App Store Connect, tải ảnh iPad, gắn build, gửi duyệt khi người dùng bảo.

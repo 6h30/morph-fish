@@ -12,8 +12,11 @@ func _arg(name: String, fallback: String) -> String:
 
 func _ready() -> void:
 	var vp := SubViewport.new()
-	vp.size = Vector2i(1290, 2796)
-	vp.size_2d_override = Vector2i(720, 1561)
+	# Mặc định iPhone 6.3". iPad: --size=2064x2752 --view=960x1280 (cùng chiều cao 1280, rộng hơn)
+	var sz := _arg("size", "1290x2796").split("x")
+	var vw := _arg("view", "720x1561").split("x")
+	vp.size = Vector2i(sz[0].to_int(), sz[1].to_int())
+	vp.size_2d_override = Vector2i(vw[0].to_int(), vw[1].to_int())
 	vp.size_2d_override_stretch = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

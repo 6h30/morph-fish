@@ -42,8 +42,10 @@ func _ready() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
+	# iPad: khung rộng hơn 720 thì giữ nội dung ở giữa, rộng như trên iPhone
+	var side := 28 + int(maxf(0.0, get_viewport_rect().size.x - 720.0) * 0.5)
+	margin.add_theme_constant_override("margin_left", side)
+	margin.add_theme_constant_override("margin_right", side)
 	var safe := SafeArea.insets(get_viewport_rect().size)
 	margin.add_theme_constant_override("margin_top", 24 + int(safe.x))
 	margin.add_theme_constant_override("margin_bottom", 24 + int(safe.y))
