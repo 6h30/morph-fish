@@ -83,18 +83,14 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO \
             archive
 
-      - name: Drop static frameworks that were embedded by mistake
+      - name: Clear third-party signatures so the export can re-sign
         run: |
           APP="$RUNNER_TEMP/MorphFish.xcarchive/Products/Applications/MorphFish.app"
           for F in "$APP"/Frameworks/*.framework; do
-            N="$(basename "$F" .framework)"
-            KIND="$(file -b "$F/$N" 2>/dev/null || echo missing)"
-            echo "$N: $KIND"
-            case "$KIND" in
-              *"ar archive"*)
-                find "$F" -name '*.bundle' -maxdepth 1 -exec cp -R {} "$APP/" \;
-                rm -rf "$F" ;;
-            esac
+            echo "== $(basename "$F")"
+            codesign -dvv -r- "$F" 2>&1 | grep -E "Authority|TeamIdentifier|designated|Signature|not signed" || true
+            codesign --remove-signature "$F" || true
+            rm -rf "$F/_CodeSignature"
           done
 
       - name: Export and upload
