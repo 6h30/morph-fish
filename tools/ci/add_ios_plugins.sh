@@ -38,8 +38,8 @@ unzip -q "$TMP/$ADMOB_IOS_ZIP" 'ads/*' -d addons/admob/ios/bin
 echo 'const VERSION := "v5.1.0"' > addons/admob/ios/bin/package.gd
 echo 'const VERSION := "v5.1.0"' > addons/admob/android/bin/package.gd
 
-# MÃ THỬ của Google; thay bằng App ID AdMob thật trước khi phát hành (cùng REWARDED_UNIT trong services.gd)
-printf '\n[admob]\n\ngeneral/ios/app_id="ca-app-pub-3940256099942544~1458002511"\n\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/admob/plugin.cfg")\n' >> project.godot
+# App ID AdMob của Morph Fish (đơn vị quảng cáo nằm ở REWARDED_UNIT trong services.gd)
+printf '\n[admob]\n\ngeneral/ios/app_id="ca-app-pub-1341731351914043~5502014080"\n\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/admob/plugin.cfg")\n' >> project.godot
 python3 - <<'PY'
 p = 'export_presets.cfg'
 s = open(p, encoding='utf-8').read()

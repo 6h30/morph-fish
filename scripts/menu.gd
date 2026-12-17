@@ -312,7 +312,7 @@ func _build_home() -> void:
 		var b := _button(item[0], true, item[1], 80, 26)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row4.add_child(b)
-	if Services.has_game_center() or Services.has_notifications():
+	if Services.has_game_center() or Services.has_notifications() or Services.has_ad_choices():
 		var row5 := HBoxContainer.new()
 		row5.add_theme_constant_override("separation", 12)
 		_box.add_child(row5)
@@ -326,6 +326,10 @@ func _build_home() -> void:
 				_go(0), 80, 26)
 			rem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row5.add_child(rem)
+		if Services.has_ad_choices():
+			var ads := _button("QUYỀN RIÊNG TƯ", true, func(): Services.show_ad_choices(), 80, 26)
+			ads.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row5.add_child(ads)
 	if Event.xmas():
 		var x := _button(tr("GIÁNG SINH: %d hộp quà") % Save.xmas_gifts, true, func(): _go(6), 80, 30)
 		x.add_theme_stylebox_override("normal", _style(Color(0.75, 0.13, 0.17)))

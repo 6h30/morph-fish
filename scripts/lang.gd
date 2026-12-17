@@ -104,7 +104,7 @@ const EN := {
 	"và màu cá Đỏ Giáng Sinh": "and the Christmas red color",
 	"Quà Giáng Sinh! +%d": "Christmas gift! +%d",
 	# Xếp hạng, nhắc, quảng cáo tự chọn
-	"XẾP HẠNG": "RANKS", "NHẮC: BẬT": "REMIND: ON", "NHẮC: TẮT": "REMIND: OFF",
+	"XẾP HẠNG": "RANKS", "QUYỀN RIÊNG TƯ": "PRIVACY", "NHẮC: BẬT": "REMIND: ON", "NHẮC: TẮT": "REMIND: OFF",
 	"Quà hôm nay và nhiệm vụ mới đang chờ bạn!": "Your daily gift and new missions are waiting!",
 	"Đàn cá nhớ bạn. Bơi một ván nhé?": "The fish miss you. One more swim?",
 	"Xem video để hồi sinh": "Watch a video to revive", "Thôi, xem kết quả": "No thanks",

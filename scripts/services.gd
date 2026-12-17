@@ -5,9 +5,10 @@ extends Node
 
 const BOARD_DEPTH := "morphfish.depth"  # độ sâu lớn nhất (lặn vô tận)
 const BOARD_STARS := "morphfish.stars"  # tổng số sao
-# MÃ THỬ của Google. Phải thay bằng mã AdMob thật (và ở project.godot) trước khi phát hành.
-const REWARDED_UNIT := "ca-app-pub-3940256099942544/1712485313"
+# Đơn vị "Morph Fish rewarded" trên AdMob. App ID đi cùng nằm trong tools/ci/add_ios_plugins.sh.
+const REWARDED_UNIT := "ca-app-pub-1341731351914043/7968249530"
 const ADS_API := "res://addons/admob/gdscript/src/api/"
+const UMP_DIR := "res://addons/admob/gdscript/src/ump/"
 const NOTIF := "NotificationSchedulerPlugin"
 
 var ad_showing := false  # đang chiếu quảng cáo: game không tự bật bảng tạm dừng
@@ -17,6 +18,7 @@ var _notif: Object
 var _ad: Object
 var _loader: Object
 var _ads_ready := false
+var _ump: Variant  # hỏi đồng ý quảng cáo (người chơi ở châu Âu)
 var _earned := false
 var _done := Callable()
 
@@ -36,7 +38,7 @@ func _ready() -> void:
 			Save.save_data())
 		_schedule()
 	if OS.get_name() == "iOS" and ResourceLoader.exists(ADS_API + "MobileAds.gd"):
-		_init_ads()
+		_ask_consent()
 
 
 func _notification(what: int) -> void:
@@ -111,7 +113,36 @@ func _script_new(path: String) -> Object:
 	return load(ADS_API + path).new()
 
 
+## Hỏi đồng ý trước, rồi mới bật quảng cáo. Ngoài châu Âu thì không hiện bảng nào.
+func _ask_consent() -> void:
+	_ump = load(UMP_DIR + "api/UserMessagingPlatform.gd")
+	var params: Object = load(UMP_DIR + "core/ConsentRequestParameters.gd").new()
+	_ump.consent_information.update(params,
+		func() -> void:
+			var info: Object = _ump.consent_information
+			if info.get_consent_status() == 2 and info.get_is_consent_form_available():  # 2 = cần hỏi
+				_ump.load_consent_form(
+					func(form: Object) -> void: form.show(func(_error: Variant) -> void: _init_ads()),
+					func(_error: Variant) -> void: _init_ads())
+			else:
+				_init_ads(),
+		func(_error: Variant) -> void: _init_ads())
+
+
+## Người chơi được quyền đổi lại lựa chọn quảng cáo (bắt buộc ở châu Âu).
+func has_ad_choices() -> bool:
+	return _ump != null and _ump.consent_information.get_privacy_options_requirement_status() == 2
+
+
+func show_ad_choices() -> void:
+	if has_ad_choices():
+		_ump.show_privacy_options_form(func(_error: Variant) -> void: pass)
+
+
 func _init_ads() -> void:
+	# Chưa trả lời câu hỏi đồng ý thì không tải quảng cáo
+	if _ads_ready or _ump.consent_information.get_consent_status() == 2:
+		return
 	var config := _script_new("core/RequestConfiguration.gd")
 	config.max_ad_content_rating = "G"  # trẻ em cũng chơi: chỉ quảng cáo phù hợp mọi lứa tuổi
 	var ads: GDScript = load(ADS_API + "MobileAds.gd")
