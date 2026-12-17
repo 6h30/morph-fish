@@ -57,10 +57,12 @@ var goal_label: Label
 var retry_btn: Button
 var star_row: StarRow
 var _bot_log := 0.0
+var _mission_ep := 0  # thưởng nhiệm vụ nhận được trong ván này
 
 
 func _ready() -> void:
 	randomize()
+	Daily.refresh()
 	var bg := Background.new()
 	bg.world_width = WORLD_WIDTH
 	bg.world_depth = WORLD_DEPTH
@@ -268,6 +270,9 @@ func _build_hud() -> void:
 
 	gene_hud = GeneHud.new()
 	gene_hud.fish = fish
+	gene_hud.taken.connect(func() -> void:
+		if not _bot:
+			_mission_reward(Daily.progress("gene")))
 	hud.add_child(gene_hud)
 	fish.ui_blocker = Callable(gene_hud, "is_over_ui")
 	_build_pause(hud)
@@ -483,6 +488,8 @@ func _replay() -> void:
 
 
 func _to_menu() -> void:
+	if not _bot:
+		Save.save_data()  # giữ tiến độ nhiệm vụ và sổ cá khi bỏ ván giữa chừng
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
@@ -573,6 +580,8 @@ func _refresh_mute() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and not _bot:
+		Save.save_data()
 	# Mất tiêu điểm (cuộc gọi, về màn hình chủ) thì tự tạm dừng.
 	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED) and not _bot and not run_over and pause_panel != null:
 		_set_pause(true)
@@ -721,6 +730,11 @@ func _eat(big: Node2D, small: Node2D) -> void:
 			if combo in [5, 10, 15]:
 				Sfx.play("gene", -10.0, 1.3)
 		stats.eaten += 1
+		if not _bot and sp != null:
+			var res := Daily.on_eat(sp.display_name)
+			_mission_reward(res[0] + Daily.progress("combo", combo, true))
+			if res[1] and not sp.boss:
+				_announce(tr("Loài mới trong sổ: %s") % tr(sp.display_name))
 		if sp != null and sp.boss:
 			_on_boss_eaten(sp)
 
@@ -779,6 +793,27 @@ func _on_player_ate(species: Species) -> void:
 		gene_hud.offer(species.gene)
 
 
+## Báo ngay khi vừa xong một nhiệm vụ ngày (điểm đã được cộng).
+func _mission_reward(points: int) -> void:
+	if points <= 0:
+		return
+	_mission_ep += points
+	_announce(tr("Xong nhiệm vụ ngày! +%d điểm") % points)
+	Sfx.play("win", -8.0, 1.2)
+
+
+## Câu khích lệ khi thua: còn thiếu bao nhiêu nữa.
+func _missing_text() -> String:
+	if lv < 0:
+		return ""
+	match L.goal:
+		"eat":
+			return tr("Còn %d con nữa là qua màn!") % maxi(1, L.n - stats.eaten)
+		"size":
+			return tr("Còn %d cỡ nữa là qua màn!") % maxi(1, L.n - int(fish.base_radius))
+	return tr("Lớn thêm rồi quay lại hạ nó!")
+
+
 func _on_player_died(reason: String) -> void:
 	_finish(reason, false)
 
@@ -813,6 +848,8 @@ func _finish(reason: String, victory: bool) -> void:
 		print("BOT END: %s lv=%d t=%.0fs r=%.1f depth=%dm eaten=%d bosses=%d ep=%d stars=%d genes=%s" % [reason, lv, _run_t, fish.base_radius, depth_m, stats.eaten, stats.bosses, ep, star_count, fish.genes])
 		get_tree().quit()
 		return
+	if victory and lv >= 0:
+		_mission_reward(Daily.progress("win"))
 	if lv >= 0 and victory:
 		Save.stars[lv] = maxi(int(Save.stars[lv]), star_count)
 	if victory and lv >= 0 and lv + 1 < LevelDB.LEVELS.size() and retry_btn != null:
@@ -835,6 +872,10 @@ func _finish(reason: String, victory: bool) -> void:
 	var sub := ""
 	if lv >= 0 and victory:
 		sub = tr("\nSao thêm: combo x%d · dưới %d giây") % [LevelDB.COMBO_STAR, int(L.par)]
+	elif not victory and lv >= 0:
+		sub = "\n" + _missing_text()
+	if _mission_ep > 0:
+		sub += tr("\nThưởng nhiệm vụ: +%d") % _mission_ep
 	over_label.text = tr("%s%s\n\nCỡ %d · sâu %d m\nĐã ăn %d · combo cao nhất x%d\n\n+%d điểm tiến hóa%s") % [tr(reason), sub, int(fish.base_radius), depth_m, stats.eaten, stats.max_combo, ep, tail]
 	over_label.visible = true
 	over_panel.visible = over_dark

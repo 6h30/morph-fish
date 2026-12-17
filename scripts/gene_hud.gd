@@ -51,6 +51,9 @@ func offer(id: StringName) -> void:
 	picking = false
 
 
+signal taken  # vừa nhận hoặc thay một gen
+
+
 ## Nhận gen đang đề nghị. Nếu đã đủ ô thì phải chọn ô để thay (slot >= 0).
 func accept_offer(slot: int = -1) -> void:
 	if offer_id == &"":
@@ -63,6 +66,7 @@ func accept_offer(slot: int = -1) -> void:
 	else:
 		picking = true
 		return
+	taken.emit()
 	_show_toast(tr("Nhận gen: %s") % tr(GeneDB.get_gene(offer_id).display_name))
 	offer_id = &""
 	picking = false

@@ -55,7 +55,11 @@ func _ready() -> void:
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 14)
 	margin.add_child(_box)
+	Daily.refresh()
 	_refresh()
+	# Người mới chơi ván đầu trước đã, từ lần sau mới mời nhận quà.
+	if (Save.runs > 0 and _page == 0 and Daily.gift_ready()) or OS.get_cmdline_user_args().has("--gift"):
+		_show_gift()
 
 
 func _label(text: String, size: int, color := Color.WHITE) -> Label:
@@ -124,6 +128,10 @@ func _refresh() -> void:
 		_build_home()
 	elif _page == 1:
 		_build_evolve()
+	elif _page == 3:
+		_build_missions()
+	elif _page == 4:
+		_build_book()
 	else:
 		_build_levels()
 
@@ -254,6 +262,15 @@ func _build_home() -> void:
 	var evo := _button(evo_text, true, func(): _go(1), 96, 32)
 	evo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row2.add_child(evo)
+	var row3 := HBoxContainer.new()
+	row3.add_theme_constant_override("separation", 12)
+	_box.add_child(row3)
+	var mis := _button(tr("NHIỆM VỤ %d/3") % Daily.done_count(), true, func(): _go(3), 96, 32)
+	mis.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row3.add_child(mis)
+	var book := _button("SỔ CÁ", true, func(): _go(4), 96, 32)
+	book.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row3.add_child(book)
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 14)
 	_box.add_child(spacer)
@@ -407,3 +424,134 @@ func _toggle_gene(key: String) -> void:
 func _start(level := 0) -> void:
 	Save.play_level = level
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+func _back_to_home() -> void:
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_box.add_child(gap)
+	_box.add_child(_button("← Quay lại", true, func(): _go(0), 90, 34, true))
+
+
+func _panel(col: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := _style(col)
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 18
+	p.add_theme_stylebox_override("panel", sb)
+	return p
+
+
+func _build_missions() -> void:
+	_box.add_child(_label("Nhiệm vụ hôm nay", 48, Color(1.0, 0.75, 0.3)))
+	_box.add_child(_label(tr("Mỗi nhiệm vụ +%d điểm. Mai có bộ mới.") % Daily.REWARD, 26, Color(0.8, 0.9, 1.0)))
+	for m: Dictionary in Save.missions:
+		var need := Daily.need(m)
+		var done := int(m.prog) >= need
+		var card := _panel(Color(0.12, 0.45, 0.35) if done else Color(0.12, 0.34, 0.52))
+		_box.add_child(card)
+		var v := VBoxContainer.new()
+		card.add_child(v)
+		v.add_child(_label(tr(Daily.POOL[m.id][1]) % need, 34))
+		var bar := ProgressBar.new()
+		bar.max_value = need
+		bar.value = int(m.prog)
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 22)
+		var back := StyleBoxFlat.new()
+		back.bg_color = Color(0.0, 0.05, 0.12, 0.7)
+		back.set_corner_radius_all(10)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = Color(1.0, 0.7, 0.2)
+		fill.set_corner_radius_all(10)
+		bar.add_theme_stylebox_override("background", back)
+		bar.add_theme_stylebox_override("fill", fill)
+		v.add_child(bar)
+		v.add_child(_label(tr("Đã xong") if done else "%d / %d" % [int(m.prog), need], 26, Color(1.0, 0.92, 0.4)))
+	_back_to_home()
+
+
+func _build_book() -> void:
+	var all: Array[Species] = []
+	all.append_array(SpeciesDB.ALL)
+	all.append_array(SpeciesDB.BOSSES)
+	var found := 0
+	for s in all:
+		if Save.book.has(s.display_name):
+			found += 1
+	_box.add_child(_label("Sổ cá", 48, Color(1.0, 0.75, 0.3)))
+	_box.add_child(_label(tr("Đã gặp %d / %d loài. Loài mới +%d điểm.") % [found, all.size(), Daily.NEW_SPECIES], 26, Color(0.8, 0.9, 1.0)))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	_box.add_child(grid)
+	for s in all:
+		grid.add_child(_book_card(s))
+	_back_to_home()
+
+
+func _book_card(s: Species) -> PanelContainer:
+	var seen := Save.book.has(s.display_name)
+	var card := _panel(Color(0.12, 0.34, 0.52) if seen else Color(0.09, 0.2, 0.32))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -4)
+	card.add_child(v)
+	var pic := TextureRect.new()
+	pic.texture = FishArt.texture_for(s.display_name)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(0, 92)
+	if not seen:
+		pic.modulate = Color(0.03, 0.07, 0.14)  # chỉ thấy bóng
+	v.add_child(pic)
+	v.add_child(_label(s.display_name if seen else "???", 24))
+	var info := ""
+	if seen:
+		info = tr("Đã ăn %d") % int(Save.book[s.display_name])
+		if s.gene != &"":
+			info += "\n" + tr(GeneDB.get_gene(s.gene).display_name)
+	else:
+		info = tr("Sâu từ %d m") % int(s.min_depth_m)
+	v.add_child(_label(info, 21, Color(1.0, 0.9, 0.45) if seen else Color(0.6, 0.7, 0.8)))
+	return card
+
+
+## Bảng quà điểm danh phủ lên màn chính.
+func _show_gift() -> void:
+	var layer := ColorRect.new()
+	layer.color = Color(0.0, 0.03, 0.1, 0.8)
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(layer)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	var card := _panel(Color(0.1, 0.3, 0.48))
+	card.custom_minimum_size = Vector2(640, 0)
+	center.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	card.add_child(v)
+	v.add_child(_label("Quà hôm nay", 52, Color(1.0, 0.75, 0.3)))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(grid)
+	for i in Daily.GIFTS.size():
+		var col := Color(0.09, 0.2, 0.32)
+		if i < Save.gift_step:
+			col = Color(0.12, 0.45, 0.35)
+		elif i == Save.gift_step:
+			col = Color(0.85, 0.5, 0.08)
+		var day := _panel(col)
+		day.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		day.add_child(_label(tr("Ngày %d") % (i + 1) + "\n+%d" % Daily.GIFTS[i], 26))
+		grid.add_child(day)
+	v.add_child(_label("Lỡ một ngày cũng không mất bậc.", 24, Color(0.8, 0.9, 1.0)))
+	v.add_child(_button(tr("Nhận +%d điểm") % Daily.gift_amount(), true, func():
+		Daily.claim_gift()
+		Sfx.play("gene")
+		layer.queue_free()
+		_refresh(), 130, 40, true))

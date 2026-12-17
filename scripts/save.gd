@@ -23,6 +23,11 @@ var tutorial_done := false
 var muted := false
 var lang := ""  # "" = theo ngôn ngữ máy, "vi" hoặc "en"
 var stars: Array = [0, 0, 0, 0, 0, 0]  # sao đã đạt ở từng màn (0 = chưa qua)
+var book: Dictionary = {}  # tên loài -> số con đã ăn
+var mission_day := ""
+var missions: Array = []  # [{id, prog}]
+var gift_day := ""
+var gift_step := 0
 var play_level := 0  # màn sắp chơi: 0..5, -1 = lặn vô tận (không lưu)
 
 
@@ -110,6 +115,7 @@ func save_data() -> void:
 		"ep": ep, "discovered": discovered, "owned_start": owned_start, "start_gene": start_gene,
 		"lvl_size": lvl_size, "lvl_hunger": lvl_hunger, "lvl_slot": lvl_slot,
 		"tutorial_done": tutorial_done, "muted": muted, "lang": lang, "best_depth": best_depth, "best_size": best_size, "boss_kills": boss_kills, "runs": runs, "stars": stars,
+		"book": book, "mission_day": mission_day, "missions": missions, "gift_day": gift_day, "gift_step": gift_step,
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
@@ -139,6 +145,11 @@ func load_data() -> void:
 	tutorial_done = bool(d.get("tutorial_done", false))
 	muted = bool(d.get("muted", false))
 	lang = String(d.get("lang", ""))
+	book = d.get("book", {})
+	mission_day = String(d.get("mission_day", ""))
+	missions = d.get("missions", [])
+	gift_day = String(d.get("gift_day", ""))
+	gift_step = int(d.get("gift_step", 0))
 	var st: Array = d.get("stars", [])
 	for i in mini(st.size(), stars.size()):
 		stars[i] = int(st[i])
