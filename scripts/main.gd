@@ -64,6 +64,8 @@ var _golden_wait := 1.0
 var _xmas := false
 var _box_wait := 3.0
 var _boxes_run := 0
+var _revived := false  # mỗi ván chỉ hồi sinh một lần
+var _offer: Control
 
 
 func _ready() -> void:
@@ -679,7 +681,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED and not _bot:
 		Save.save_data()
 	# Mất tiêu điểm (cuộc gọi, về màn hình chủ) thì tự tạm dừng.
-	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED) and not _bot and not run_over and pause_panel != null:
+	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED) and not _bot and not run_over and pause_panel != null \
+			and not Services.ad_showing and not is_instance_valid(_offer):
 		_set_pause(true)
 
 
@@ -929,7 +932,86 @@ func _missing_text() -> String:
 
 
 func _on_player_died(reason: String) -> void:
-	_finish(reason, false)
+	if not _revived and not _bot and not run_over and Services.ad_ready():
+		_offer_revive(reason)
+	else:
+		_finish(reason, false)
+
+
+## Hỏi trước khi tính điểm: xem quảng cáo để bơi tiếp, hay dừng ở đây.
+func _offer_revive(reason: String) -> void:
+	_revived = true
+	get_tree().paused = true
+	pause_btn.visible = false
+	_offer = Control.new()
+	_offer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_offer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_panel.get_parent().add_child(_offer)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0.05, 0.15, 0.75)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_offer.add_child(shade)
+	var title := Label.new()
+	title.text = tr(reason) + "\n" + _missing_text()
+	title.set_anchors_preset(Control.PRESET_CENTER)
+	title.offset_left = -330.0
+	title.offset_right = 330.0
+	title.offset_top = -330.0
+	title.offset_bottom = -130.0
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 40)
+	_offer.add_child(title)
+	var tex := FishArt.get_tex("ui_btn_play")
+	_offer.add_child(_over_button("Xem video để hồi sinh", tex, -290.0, 290.0, -60.0, 100, 38, func() -> void:
+		Services.show_ad(func(ok: bool) -> void:
+			_close_offer()
+			if ok:
+				_revive()
+			else:
+				_finish(reason, false))))
+	_offer.add_child(_over_button("Thôi, xem kết quả", tex, -230.0, 230.0, 120.0, 70, 30, func() -> void:
+		if Services.ad_showing:
+			return
+		_close_offer()
+		_finish(reason, false)))
+
+
+func _close_offer() -> void:
+	_offer.queue_free()
+	get_tree().paused = false
+
+
+func _revive() -> void:
+	fish.dead = false
+	fish.visible = true
+	fish.add_to_group("fish")
+	fish.satiety = Fish.MAX_SATIETY
+	fish.invuln = 3.0
+	if L.get("goal", "") == "protect":
+		_kept = mini(_kept, L.limit)
+	pause_btn.visible = true
+	_announce(tr("Bơi tiếp nào!"))
+
+
+## Sau ván: xem quảng cáo để nhận thêm đúng số điểm vừa kiếm được.
+func _add_double_button(ep: int) -> void:
+	if ep <= 0 or not Services.ad_ready():
+		return
+	var tex := FishArt.get_tex("ui_btn_play")
+	var holder: Array[Button] = []
+	var b: Button = _over_button(tr("Xem video: thêm %d điểm") % ep, tex, -270.0, 270.0, 350.0, 64, 30, func() -> void:
+		holder[0].disabled = true
+		Services.show_ad(func(ok: bool) -> void:
+			if ok:
+				Save.ep += ep
+				Save.save_data()
+				Sfx.play("gene")
+				holder[0].text = tr("Đã nhận thêm %d điểm") % ep
+			else:
+				holder[0].disabled = false))
+	holder.append(b)
+	over_panel.add_child(b)
 
 
 ## Kết thúc ván: tính điểm tiến hóa, lưu, hiện tổng kết.
@@ -992,6 +1074,13 @@ func _finish(reason: String, victory: bool) -> void:
 	Save.best_depth = maxi(Save.best_depth, depth_m)
 	Save.best_size = maxi(Save.best_size, int(fish.base_radius))
 	Save.save_data()
+	if lv == -1:
+		Services.submit(Services.BOARD_DEPTH, Save.best_depth)
+	var total_stars := 0
+	for s in Save.stars:
+		total_stars += int(s)
+	Services.submit(Services.BOARD_STARS, total_stars)
+	_add_double_button(ep)
 	var tail := "" if over_dark else tr("\n\nChạm để về màn hình chính")
 	var sub := ""
 	if lv >= 0 and victory:

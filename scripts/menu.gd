@@ -240,7 +240,12 @@ func _can_buy_something() -> bool:
 
 func _build_home() -> void:
 	var logo_box := Control.new()
-	logo_box.custom_minimum_size = Vector2(0, 270 if Event.xmas() else 320)
+	var logo_h := 320
+	if Event.xmas():
+		logo_h -= 50
+	if Services.has_game_center() or Services.has_notifications():
+		logo_h -= 50
+	logo_box.custom_minimum_size = Vector2(0, logo_h)
 	_box.add_child(logo_box)
 	if ResourceLoader.exists("res://art/logo.png"):
 		var logo := TextureRect.new()
@@ -307,6 +312,20 @@ func _build_home() -> void:
 		var b := _button(item[0], true, item[1], 80, 26)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row4.add_child(b)
+	if Services.has_game_center() or Services.has_notifications():
+		var row5 := HBoxContainer.new()
+		row5.add_theme_constant_override("separation", 12)
+		_box.add_child(row5)
+		if Services.has_game_center():
+			var rank := _button("XẾP HẠNG", true, func(): Services.show_leaderboards(), 80, 26)
+			rank.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row5.add_child(rank)
+		if Services.has_notifications():
+			var rem := _button(tr("NHẮC: BẬT") if Save.remind else tr("NHẮC: TẮT"), true, func():
+				Services.set_reminder(not Save.remind)
+				_go(0), 80, 26)
+			rem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row5.add_child(rem)
 	if Event.xmas():
 		var x := _button(tr("GIÁNG SINH: %d hộp quà") % Save.xmas_gifts, true, func(): _go(6), 80, 30)
 		x.add_theme_stylebox_override("normal", _style(Color(0.75, 0.13, 0.17)))

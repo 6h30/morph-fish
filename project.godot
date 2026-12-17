@@ -13,6 +13,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 Save="*res://scripts/save.gd"
 Lang="*res://scripts/lang.gd"
 Sfx="*res://scripts/sfx.gd"
+Services="*res://scripts/services.gd"
 
 [display]
 

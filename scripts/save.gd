@@ -35,6 +35,7 @@ var xmas_gifts := 0
 var week_done := -1  # tuần đã nhận thưởng thử thách
 var week_seen := -1  # tuần của kỷ lục thử thách
 var week_best := 0
+var remind := false  # thông báo nhắc, người chơi tự bật
 var play_level := 0  # màn sắp chơi: 0..11, -1 = lặn vô tận, -2 = thử thách tuần (không lưu)
 
 
@@ -133,7 +134,7 @@ func save_data() -> void:
 		"lvl_size": lvl_size, "lvl_hunger": lvl_hunger, "lvl_slot": lvl_slot,
 		"tutorial_done": tutorial_done, "muted": muted, "lang": lang, "best_depth": best_depth, "best_size": best_size, "boss_kills": boss_kills, "runs": runs, "stars": stars,
 		"book": book, "mission_day": mission_day, "missions": missions, "gift_day": gift_day, "gift_step": gift_step,
-		"skins": skins, "skin": skin, "xmas_season": xmas_season, "xmas_gifts": xmas_gifts, "week_done": week_done, "week_seen": week_seen, "week_best": week_best,
+		"skins": skins, "skin": skin, "xmas_season": xmas_season, "xmas_gifts": xmas_gifts, "week_done": week_done, "week_seen": week_seen, "week_best": week_best, "remind": remind,
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
@@ -175,6 +176,7 @@ func load_data() -> void:
 	week_done = int(d.get("week_done", -1))
 	week_seen = int(d.get("week_seen", -1))
 	week_best = int(d.get("week_best", 0))
+	remind = bool(d.get("remind", false))
 	var st: Array = d.get("stars", [])
 	for i in mini(st.size(), stars.size()):
 		stars[i] = int(st[i])

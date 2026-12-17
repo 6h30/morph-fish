@@ -103,6 +103,13 @@ const EN := {
 	"Đã nhặt: %d hộp": "Collected: %d gifts", "%d hộp: +%d điểm": "%d gifts: +%d pts",
 	"và màu cá Đỏ Giáng Sinh": "and the Christmas red color",
 	"Quà Giáng Sinh! +%d": "Christmas gift! +%d",
+	# Xếp hạng, nhắc, quảng cáo tự chọn
+	"XẾP HẠNG": "RANKS", "NHẮC: BẬT": "REMIND: ON", "NHẮC: TẮT": "REMIND: OFF",
+	"Quà hôm nay và nhiệm vụ mới đang chờ bạn!": "Your daily gift and new missions are waiting!",
+	"Đàn cá nhớ bạn. Bơi một ván nhé?": "The fish miss you. One more swim?",
+	"Xem video để hồi sinh": "Watch a video to revive", "Thôi, xem kết quả": "No thanks",
+	"Bơi tiếp nào!": "Keep swimming!",
+	"Xem video: thêm %d điểm": "Watch a video: +%d pts", "Đã nhận thêm %d điểm": "Got +%d pts",
 	# Menu
 	"Chọn màn": "Levels", "← Quay lại": "← Back", "Lặn vô tận": "Endless dive",
 	"Qua màn 2 để mở": "Beat level 2 to unlock", "Qua màn %d để mở": "Beat level %d to unlock",

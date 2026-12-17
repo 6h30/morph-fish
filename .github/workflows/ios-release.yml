@@ -47,6 +47,9 @@ jobs:
           unzip -q -j "$RUNNER_TEMP/templates.tpz" "templates/ios.zip" "templates/version.txt" -d "$T"
           echo "GODOT=$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
 
+      - name: Add the iOS plugins (pinned and checksummed)
+        run: bash tools/ci/add_ios_plugins.sh
+
       - name: Export the Xcode project
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
