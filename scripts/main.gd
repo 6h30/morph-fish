@@ -941,6 +941,8 @@ func _on_player_died(reason: String) -> void:
 ## Hỏi trước khi tính điểm: xem quảng cáo để bơi tiếp, hay dừng ở đây.
 func _offer_revive(reason: String) -> void:
 	_revived = true
+	_announce_t = 0.0
+	announce_label.modulate.a = 0.0
 	get_tree().paused = true
 	pause_btn.visible = false
 	_offer = Control.new()
