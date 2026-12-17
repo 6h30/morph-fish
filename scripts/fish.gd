@@ -26,6 +26,7 @@ var stun := 0.0
 var invuln := 0.0
 var in_ink := false  # đang ở trong màn mực
 var eat_ratio := SpeciesDB.EAT_RATIO
+var keep := ""  # loài phải chừa ở màn bảo tồn
 var bot_target = null  # chỉ dùng khi chạy thử tự động (--bot)
 var ui_blocker := Callable()  # trả về true nếu điểm chạm đang nằm trên nút giao diện
 
@@ -49,10 +50,15 @@ var _heading := Vector2.RIGHT
 const CRUISE := 0.4
 var _face_s := 1.0
 var _phase := 0.0
+var hat: SantaHat
 
 
 func _ready() -> void:
 	add_to_group("fish")
+	material = Event.material(Save.skin)
+	if Event.xmas():
+		hat = SantaHat.new()
+		add_child(hat)
 
 
 # --- Gen -------------------------------------------------------------------
@@ -233,6 +239,8 @@ func _draw() -> void:
 	if invuln > 0.0 and int(_t * 12.0) % 2 == 0:
 		body = body.lerp(Color.WHITE, 0.6)
 	FishArt.draw(self, r, _face_s, wag, body, body.lerp(Color.WHITE, 0.5), Color(0.08, 0.12, 0.2), "player", _phase, 0.12 + speed_ratio * 0.22)
+	if hat != null:
+		hat.place(r, _face_s)
 
 	if puff_mult > 1.15:
 		for i in 14:

@@ -58,11 +58,19 @@ var retry_btn: Button
 var star_row: StarRow
 var _bot_log := 0.0
 var _mission_ep := 0  # thưởng nhiệm vụ nhận được trong ván này
+var _golden := 0  # cá vàng đã bắt
+var _kept := 0  # số con loài cần giữ đã lỡ ăn
+var _golden_wait := 1.0
+var _xmas := false
+var _box_wait := 3.0
+var _boxes_run := 0
 
 
 func _ready() -> void:
 	randomize()
 	Daily.refresh()
+	Event.refresh()
+	_xmas = Event.xmas()
 	var bg := Background.new()
 	bg.world_width = WORLD_WIDTH
 	bg.world_depth = WORLD_DEPTH
@@ -81,19 +89,20 @@ func _ready() -> void:
 			lv = a.substr(8).to_int()
 	if lv >= LevelDB.LEVELS.size():
 		lv = LevelDB.LEVELS.size() - 1
-	if lv >= 0:
-		L = LevelDB.LEVELS[lv]
+	L = LevelDB.get_level(lv)
+	if not L.is_empty():
 		band_top = L.from * PX_PER_METER
 		band_bottom = L.to * PX_PER_METER
 		fish.position.y = band_top + 300.0
 		fish.world_top = band_top
 		fish.world_depth = band_bottom
+	fish.keep = L.get("keep", "")
 	fish.died.connect(_on_player_died)
 	fish.ate.connect(_on_player_ate)
 	add_child(fish)
 	if not _bot:
 		_apply_meta_upgrades()
-	if lv >= 0:
+	if not L.is_empty():
 		fish.base_radius = L.start_r + (0.0 if _bot else 2.0 * Save.lvl_size)
 		fish.drain_mult *= L.drain
 	_start_r = fish.base_radius
@@ -174,6 +183,14 @@ func _ready() -> void:
 	Sfx.start_ambient()
 	if lv >= 0:
 		_announce(tr("Màn %d: %s") % [lv + 1, tr(L.name)])
+	elif lv == LevelDB.WEEKLY:
+		_announce(tr(L.name))
+	if _xmas:
+		var sky := CanvasLayer.new()
+		sky.layer = 0
+		add_child(sky)
+		var view := get_viewport_rect().size
+		sky.add_child(Snow.new(view.x, view.y))
 	if OS.get_cmdline_user_args().has("--eco"):  # debug: xem ô loài nguy cấp
 		eco.health[SpeciesDB.ALL[0]] = 0.4
 		eco.health[SpeciesDB.ALL[1]] = 0.1
@@ -187,7 +204,7 @@ func _apply_meta_upgrades() -> void:
 	fish.base_radius = Fish.START_RADIUS + 2.0 * Save.lvl_size
 	fish.drain_mult = 1.0 - 0.06 * Save.lvl_hunger
 	fish.max_genes = 3 + Save.lvl_slot
-	if Save.start_gene != "":
+	if Save.start_gene != "" and not L.get("no_genes", false):
 		fish.add_gene(StringName(Save.start_gene))
 
 
@@ -405,6 +422,8 @@ func _process(delta: float) -> void:
 		_run_t += delta
 		_update_zone(depth_m)
 		_check_boss_spawn(depth_m)
+		_update_golden(delta)
+		_update_gifts(delta)
 		_check_goal()
 		eco.tick(delta)
 		if _bot:
@@ -425,20 +444,97 @@ func _process(delta: float) -> void:
 
 ## Cập nhật dòng mục tiêu và kiểm tra đã hoàn thành màn chưa (mục tiêu hạ boss xét ở _on_boss_eaten).
 func _check_goal() -> void:
-	if lv < 0:
+	if L.is_empty():
 		goal_label.text = "Xuống đáy, hạ vua biển"
 		return
 	match L.goal:
 		"size":
 			goal_label.text = tr("Mục tiêu: cỡ %d / %d") % [mini(int(fish.base_radius), L.n), L.n]
 			if fish.base_radius >= L.n:
-				_finish(tr("Hoàn thành màn %d!") % (lv + 1), true)
+				_win_goal()
 		"eat":
 			goal_label.text = tr("Mục tiêu: ăn %d / %d") % [mini(stats.eaten, L.n), L.n]
 			if stats.eaten >= L.n:
-				_finish(tr("Hoàn thành màn %d!") % (lv + 1), true)
+				_win_goal()
 		"boss":
 			goal_label.text = tr("Mục tiêu: hạ %s") % tr(SpeciesDB.BOSSES[L.boss].display_name)
+		"survive":
+			goal_label.text = tr("Sống sót: còn %d giây") % maxi(0, ceili(L.n - _run_t))
+			if _run_t >= L.n:
+				_win_goal()
+		"golden":
+			goal_label.text = tr("Cá vàng: %d / %d") % [_golden, L.n]
+			if _golden >= L.n:
+				_win_goal()
+		"protect":
+			goal_label.text = tr("Ăn %d / %d · %s: %d / %d") % [mini(stats.eaten, L.n), L.n, tr(L.keep), _kept, L.limit]
+			if _kept > L.limit:
+				fish.die("Bạn đã ăn quá nhiều loài cần giữ!")
+			elif stats.eaten >= L.n:
+				_win_goal()
+
+
+func _win_goal() -> void:
+	if lv == LevelDB.WEEKLY:
+		_finish("Hoàn thành thử thách tuần!", true)
+	else:
+		_finish(tr("Hoàn thành màn %d!") % (lv + 1), true)
+
+
+## Màn cá vàng: luôn có đúng một con trong màn, bắt xong thì con mới bơi ra.
+func _update_golden(delta: float) -> void:
+	if L.is_empty() or L.goal != "golden":
+		return
+	for n in get_tree().get_nodes_in_group("fish"):
+		if n is Critter and n.golden:
+			return
+	_golden_wait -= delta
+	if _golden_wait > 0.0:
+		return
+	_golden_wait = 2.0
+	var c := Critter.new()
+	c.setup(SpeciesDB.ALL[1], fish, WORLD_WIDTH, WORLD_DEPTH)
+	c.golden = true
+	c.y_range = Vector2(band_top + 100.0, band_bottom - 100.0)
+	c.radius = 20.0
+	c.position = _random_spot(500.0, 800.0)
+	add_child(c)
+
+
+## Một chỗ cách cá người chơi một đoạn, nằm trong màn.
+func _random_spot(near: float, far: float) -> Vector2:
+	var p := fish.position + Vector2.from_angle(randf() * TAU) * randf_range(near, far)
+	p.x = clampf(p.x, 100.0, WORLD_WIDTH - 100.0)
+	p.y = clampf(p.y, band_top + 120.0, band_bottom - 120.0)
+	return p
+
+
+## Giáng Sinh: thỉnh thoảng có hộp quà trôi tới, tối đa 3 hộp cùng lúc và 8 hộp mỗi ván.
+func _update_gifts(delta: float) -> void:
+	if not _xmas:
+		return
+	var boxes := get_tree().get_nodes_in_group("gifts")
+	for box: Node2D in boxes:
+		if box.position.distance_to(fish.position) < fish.radius * 1.2 + GiftBox.R:
+			box.remove_from_group("gifts")
+			box.queue_free()
+			_bite_fx(box.position, 40.0)
+			Sfx.play("gene", -10.0, 1.5)
+			if not _bot:
+				var got := Event.collect()
+				_announce(tr("Quà Giáng Sinh! +%d") % (got + Event.GIFT_EP))
+		elif box.position.distance_to(fish.position) > 1800.0:
+			box.remove_from_group("gifts")
+			box.queue_free()
+	_box_wait -= delta
+	if _box_wait > 0.0 or boxes.size() >= 3 or _boxes_run >= 8:
+		return
+	_box_wait = 9.0
+	_boxes_run += 1
+	var g := GiftBox.new()
+	g.position = _random_spot(350.0, 700.0)
+	g.add_to_group("gifts")
+	add_child(g)
 
 
 func _next_level() -> void:
@@ -646,7 +742,7 @@ func _check_boss_spawn(depth_m: float) -> void:
 	for b in SpeciesDB.BOSSES:
 		if _bosses_spawned.has(b):
 			continue
-		if lv >= 0:
+		if not L.is_empty():
 			# Trong màn chỉ có boss của mục tiêu, và nó chỉ hiện khi cá bạn đã khá lớn.
 			if not (L.goal == "boss" and SpeciesDB.BOSSES[L.boss] == b) or fish.radius < b.radius / SpeciesDB.EAT_RATIO * 0.85:
 				continue
@@ -659,7 +755,7 @@ func _check_boss_spawn(depth_m: float) -> void:
 		if absf(y - fish.position.y) < 700.0:
 			y = minf(fish.position.y + 900.0, minf(b.max_depth_m * PX_PER_METER, band_bottom) - 100.0)
 		y = clampf(y, band_top + 150.0, band_bottom - 100.0)
-		if lv >= 0:  # xuất hiện ở đầu bên kia của màn, cách xa người chơi
+		if not L.is_empty():  # xuất hiện ở đầu bên kia của màn, cách xa người chơi
 			y = clampf(fish.position.y + (1000.0 if fish.position.y < (band_top + band_bottom) * 0.5 else -1000.0), band_top + 120.0, band_bottom - 120.0)
 		c.position = Vector2(randf_range(200.0, WORLD_WIDTH - 200.0), y)
 		add_child(c)
@@ -730,6 +826,16 @@ func _eat(big: Node2D, small: Node2D) -> void:
 			if combo in [5, 10, 15]:
 				Sfx.play("gene", -10.0, 1.3)
 		stats.eaten += 1
+		if small is Critter and small.golden:
+			_golden += 1
+			fish.satiety = Fish.MAX_SATIETY
+			_announce(tr("Bắt được cá vàng! %d / %d") % [_golden, L.n])
+			Sfx.play("win", -6.0, 1.4)
+		if L.get("goal", "") == "protect" and sp != null and sp.display_name == L.keep:
+			_kept += 1
+			if _kept <= L.limit:
+				_announce(tr("Đừng ăn %s! %d / %d") % [tr(L.keep), _kept, L.limit])
+				Sfx.play("warn")
 		if not _bot and sp != null:
 			var res := Daily.on_eat(sp.display_name)
 			_mission_reward(res[0] + Daily.progress("combo", combo, true))
@@ -762,7 +868,7 @@ func _on_boss_eaten(b: Species) -> void:
 	stats.bosses += 1
 	if not _bot:
 		Save.boss_kills += 1
-	if lv >= 0:
+	if not L.is_empty():
 		if L.goal == "boss" and SpeciesDB.BOSSES[L.boss] == b:
 			_finish(tr("Hạ gục %s!") % tr(b.display_name), true)
 		return
@@ -784,6 +890,8 @@ func _on_boss_eaten(b: Species) -> void:
 func _on_player_ate(species: Species) -> void:
 	if species == null or species.gene == &"":
 		return
+	if L.get("no_genes", false):
+		return
 	if not _bot:
 		Save.add_discovered(species.gene)
 	if fish.has_gene(species.gene):
@@ -804,13 +912,19 @@ func _mission_reward(points: int) -> void:
 
 ## Câu khích lệ khi thua: còn thiếu bao nhiêu nữa.
 func _missing_text() -> String:
-	if lv < 0:
+	if L.is_empty():
 		return ""
 	match L.goal:
 		"eat":
 			return tr("Còn %d con nữa là qua màn!") % maxi(1, L.n - stats.eaten)
 		"size":
 			return tr("Còn %d cỡ nữa là qua màn!") % maxi(1, L.n - int(fish.base_radius))
+		"survive":
+			return tr("Chỉ còn %d giây nữa thôi!") % maxi(1, ceili(L.n - _run_t))
+		"golden":
+			return tr("Còn %d cá vàng nữa là qua màn!") % maxi(1, L.n - _golden)
+		"protect":
+			return tr("Còn %d con nữa là qua màn!") % maxi(1, L.n - stats.eaten)
 	return tr("Lớn thêm rồi quay lại hạ nó!")
 
 
@@ -828,7 +942,7 @@ func _finish(reason: String, victory: bool) -> void:
 	Sfx.play("win" if victory else "die")
 	var depth_m := int(stats.max_depth)
 	var size_gain := int(fish.base_radius - _start_r)
-	var depth_gain := depth_m - (int(L.from) if lv >= 0 else 0)
+	var depth_gain := depth_m - int(L.get("from", 0))
 	var win_bonus := 300 if victory else 0
 	var star_count := 0
 	var new_stars := 0
@@ -838,7 +952,7 @@ func _finish(reason: String, victory: bool) -> void:
 			star_count = 1
 			if stats.max_combo >= LevelDB.COMBO_STAR:
 				star_count += 1
-			if _run_t <= L.par:
+			if (stats.eaten >= L.par) if L.goal == "survive" else (_run_t <= L.par):
 				star_count += 1
 			var old := int(Save.stars[lv])
 			new_stars = maxi(0, star_count - old)
@@ -848,7 +962,17 @@ func _finish(reason: String, victory: bool) -> void:
 		print("BOT END: %s lv=%d t=%.0fs r=%.1f depth=%dm eaten=%d bosses=%d ep=%d stars=%d genes=%s" % [reason, lv, _run_t, fish.base_radius, depth_m, stats.eaten, stats.bosses, ep, star_count, fish.genes])
 		get_tree().quit()
 		return
-	if victory and lv >= 0:
+	if lv == LevelDB.WEEKLY:
+		win_bonus = 0
+		var week := LevelDB.week()
+		if Save.week_seen != week:
+			Save.week_seen = week
+			Save.week_best = 0
+		Save.week_best = maxi(Save.week_best, stats.eaten)
+		if victory and Save.week_done != week:
+			Save.week_done = week
+			Save.ep += LevelDB.WEEKLY_REWARD
+	if victory and lv != -1:
 		_mission_reward(Daily.progress("win"))
 	if lv >= 0 and victory:
 		Save.stars[lv] = maxi(int(Save.stars[lv]), star_count)
@@ -871,8 +995,11 @@ func _finish(reason: String, victory: bool) -> void:
 	var tail := "" if over_dark else tr("\n\nChạm để về màn hình chính")
 	var sub := ""
 	if lv >= 0 and victory:
-		sub = tr("\nSao thêm: combo x%d · dưới %d giây") % [LevelDB.COMBO_STAR, int(L.par)]
-	elif not victory and lv >= 0:
+		var third := "\nSao thêm: combo x%d · ăn %d con" if L.goal == "survive" else "\nSao thêm: combo x%d · dưới %d giây"
+		sub = tr(third) % [LevelDB.COMBO_STAR, int(L.par)]
+	elif victory and lv == LevelDB.WEEKLY:
+		sub = tr("\nThưởng tuần này đã vào túi!")
+	elif not victory and not L.is_empty():
 		sub = "\n" + _missing_text()
 	if _mission_ep > 0:
 		sub += tr("\nThưởng nhiệm vụ: +%d") % _mission_ep
@@ -891,9 +1018,9 @@ func _critter_count() -> int:
 func _pick_species(depth_m: float) -> Species:
 	var cands: Array[Species] = []
 	for s in SpeciesDB.ALL:
-		if depth_m >= s.min_depth_m and depth_m <= s.max_depth_m and not eco.is_extinct(s):
+		if depth_m >= s.min_depth_m and depth_m <= s.max_depth_m and not eco.is_extinct(s) and (not L.has("only") or s.display_name in L.only):
 			cands.append(s)
-	if cands.is_empty():
+	if cands.is_empty():  # tầng này không có loài được phép thì lấy tép
 		return SpeciesDB.ALL[0]
 	# Luôn có một phần số cá mới là thứ người chơi ăn được, để không bị đói vô vọng.
 	if randf() < 0.6:
@@ -952,8 +1079,8 @@ func _populate_initial() -> void:
 			c.position = near + Vector2(randf_range(-70.0, 70.0), randf_range(-70.0, 70.0))
 			add_child(c)
 	for i in 14:
-		var y_lo := maxf(band_top + 120.0, fish.position.y - 900.0) if lv >= 0 else 120.0
-		var y_hi := minf(band_bottom - 120.0, fish.position.y + 1800.0) if lv >= 0 else 2600.0
+		var y_lo := maxf(band_top + 120.0, fish.position.y - 900.0) if not L.is_empty() else 120.0
+		var y_hi := minf(band_bottom - 120.0, fish.position.y + 1800.0) if not L.is_empty() else 2600.0
 		var pos := Vector2(randf_range(80.0, WORLD_WIDTH - 80.0), randf_range(y_lo, maxf(y_lo + 1.0, y_hi)))
 		if pos.distance_to(fish.position) < 350.0:
 			continue
@@ -976,14 +1103,16 @@ func _run_bot(delta: float) -> void:
 	for n: Node2D in get_tree().get_nodes_in_group("fish"):
 		if n == fish:
 			continue
+		if L.get("goal", "") == "protect" and n is Critter and n.species.display_name == L.keep:
+			continue
 		var d := n.global_position.distance_to(fish.global_position)
 		if n.is_hunter and n.radius > fish.radius * SpeciesDB.EAT_RATIO + 2.0:
 			if d < danger_d:
 				danger = n
 				danger_d = d
-		elif fish.radius > n.radius * SpeciesDB.EAT_RATIO + 1.0 and d < best_d:
+		elif fish.radius > n.radius * SpeciesDB.EAT_RATIO + 1.0 and (d * (0.2 if n is Critter and n.golden else 1.0)) < best_d:
 			best = n
-			best_d = d
+			best_d = d * (0.2 if n is Critter and n.golden else 1.0)
 	if danger != null:
 		fish.bot_target = fish.global_position + (fish.global_position - danger.global_position).normalized() * 300.0
 	elif best != null and best_d < 900.0:

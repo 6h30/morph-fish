@@ -22,13 +22,20 @@ var runs := 0
 var tutorial_done := false
 var muted := false
 var lang := ""  # "" = theo ngôn ngữ máy, "vi" hoặc "en"
-var stars: Array = [0, 0, 0, 0, 0, 0]  # sao đã đạt ở từng màn (0 = chưa qua)
+var stars: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  # sao đã đạt ở từng màn (0 = chưa qua)
 var book: Dictionary = {}  # tên loài -> số con đã ăn
 var mission_day := ""
 var missions: Array = []  # [{id, prog}]
 var gift_day := ""
 var gift_step := 0
-var play_level := 0  # màn sắp chơi: 0..5, -1 = lặn vô tận (không lưu)
+var skins: Array = [""]  # màu cá đã có
+var skin := ""
+var xmas_season := 0
+var xmas_gifts := 0
+var week_done := -1  # tuần đã nhận thưởng thử thách
+var week_seen := -1  # tuần của kỷ lục thử thách
+var week_best := 0
+var play_level := 0  # màn sắp chơi: 0..11, -1 = lặn vô tận, -2 = thử thách tuần (không lưu)
 
 
 func _ready() -> void:
@@ -55,6 +62,16 @@ func size_cost() -> int:
 
 func hunger_cost() -> int:
 	return 30 * (lvl_hunger + 1)
+
+
+func buy_skin(id: String) -> void:
+	var price: int = Event.SKINS[id][1]
+	if not skins.has(id):
+		if price < 0 or not _spend(price):
+			return
+		skins.append(id)
+	skin = id
+	save_data()
 
 
 func add_discovered(id: StringName) -> void:
@@ -116,6 +133,7 @@ func save_data() -> void:
 		"lvl_size": lvl_size, "lvl_hunger": lvl_hunger, "lvl_slot": lvl_slot,
 		"tutorial_done": tutorial_done, "muted": muted, "lang": lang, "best_depth": best_depth, "best_size": best_size, "boss_kills": boss_kills, "runs": runs, "stars": stars,
 		"book": book, "mission_day": mission_day, "missions": missions, "gift_day": gift_day, "gift_step": gift_step,
+		"skins": skins, "skin": skin, "xmas_season": xmas_season, "xmas_gifts": xmas_gifts, "week_done": week_done, "week_seen": week_seen, "week_best": week_best,
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
@@ -150,6 +168,13 @@ func load_data() -> void:
 	missions = d.get("missions", [])
 	gift_day = String(d.get("gift_day", ""))
 	gift_step = int(d.get("gift_step", 0))
+	skins = d.get("skins", [""])
+	skin = String(d.get("skin", ""))
+	xmas_season = int(d.get("xmas_season", 0))
+	xmas_gifts = int(d.get("xmas_gifts", 0))
+	week_done = int(d.get("week_done", -1))
+	week_seen = int(d.get("week_seen", -1))
+	week_best = int(d.get("week_best", 0))
 	var st: Array = d.get("stars", [])
 	for i in mini(st.size(), stars.size()):
 		stars[i] = int(st[i])

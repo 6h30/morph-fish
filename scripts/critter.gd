@@ -6,6 +6,8 @@ extends Node2D
 var species: Species
 var radius := 20.0
 var is_hunter := false
+var golden := false  # cá vàng phải rượt bắt
+var y_range := Vector2.ZERO  # cá vàng không được bơi ra khỏi màn
 var stun := 0.0  # giây còn bị choáng (gen Giật điện, giáp)
 var player: Fish
 var world_width := 1440.0
@@ -76,9 +78,14 @@ func _process(delta: float) -> void:
 
 	var dir := Vector2.ZERO
 	var speed := species.wander_speed
+	if golden and player != null and not player.dead and position.distance_to(player.position) < 420.0:
+		threat = player
 	if threat != null:
 		dir = (global_position - threat.global_position).normalized()
 		speed = species.flee_speed
+		if golden:  # nhanh nhưng vẫn đuổi kịp, hay lạng sang bên để khỏi chạy thẳng vào góc
+			speed = 250.0
+			dir = dir.rotated(sin(_t * 2.0) * 0.6)
 	elif prey != null:
 		dir = (prey.global_position - global_position).normalized()
 		speed = species.chase_speed
@@ -99,6 +106,8 @@ func _process(delta: float) -> void:
 	position += velocity * delta
 	position.x = clampf(position.x, radius, world_width - radius)
 	position.y = clampf(position.y, radius, world_depth - radius)
+	if golden:
+		position.y = clampf(position.y, y_range.x, y_range.y)
 	if absf(velocity.x) > 20.0:
 		facing = signf(velocity.x)
 	if _on_screen():
@@ -127,6 +136,8 @@ func _boundary_push() -> Vector2:
 
 ## Viền xanh: ăn được. Viền đỏ: sẽ bị ăn. Viền vàng: ngang ngửa. Viền tối: vô hại.
 func _outline_color() -> Color:
+	if player != null and species.display_name == player.keep:
+		return Color(0.55, 0.8, 1.0)  # loài cần giữ: viền xanh dương, đừng ăn
 	if player == null or player.dead:
 		return Color(0.08, 0.12, 0.2)
 	if player.radius > radius * player.eat_ratio:
@@ -146,6 +157,9 @@ func _on_screen() -> bool:
 
 
 func _draw() -> void:
+	if golden:
+		draw_circle(Vector2.ZERO, radius * (2.0 + 0.25 * sin(_t * 8.0)), Color(1.0, 0.85, 0.2, 0.4))
+		self_modulate = Color(1.6, 1.25, 0.35)
 	var speed_ratio := clampf(velocity.length() / maxf(species.flee_speed, 1.0), 0.0, 1.0)
 	var wag := sin(_t * (5.0 + speed_ratio * 10.0)) * (0.2 + speed_ratio * 0.4)
 	var oc := _outline_color()

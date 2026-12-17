@@ -6,7 +6,11 @@ var _page := 0
 var _swimmers: Node2D
 var _dim: ColorRect
 
-const LEVEL_ART := ["fish_tep", "fish_noc", "fish_thu", "boss_longden", "boss_muc", "boss_map"]
+const LEVEL_ART := ["fish_tep", "fish_noc", "fish_thu", "boss_longden", "boss_muc", "boss_map",
+	"fish_dien", "fish_bong", "fish_bong", "fish_vuoc", "fish_tep", "fish_muc"]
+const REVIEW_URL := "https://apps.apple.com/app/id6844440855?action=write-review"
+
+var _tab := 0  # chọn màn: 0 = màn 1-6, 1 = màn 7-12
 const INK := Color(0.02, 0.07, 0.16)
 
 
@@ -33,7 +37,10 @@ func _ready() -> void:
 		shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(shade)
 
+	Event.refresh()
 	_add_swimmers()
+	if Event.xmas():
+		add_child(Snow.new(get_viewport_rect().size.x, get_viewport_rect().size.y))
 	_dim = ColorRect.new()  # trang phụ tối hơn và không có cá bơi để chữ dễ đọc
 	_dim.color = Color(0.0, 0.05, 0.14, 0.55)
 	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -56,6 +63,8 @@ func _ready() -> void:
 	_box.add_theme_constant_override("separation", 14)
 	margin.add_child(_box)
 	Daily.refresh()
+	if Save.next_level() >= 6:
+		_tab = 1
 	_refresh()
 	# Người mới chơi ván đầu trước đã, từ lần sau mới mời nhận quà.
 	if (Save.runs > 0 and _page == 0 and Daily.gift_ready()) or OS.get_cmdline_user_args().has("--gift"):
@@ -132,13 +141,30 @@ func _refresh() -> void:
 		_build_missions()
 	elif _page == 4:
 		_build_book()
+	elif _page == 5:
+		_build_skins()
+	elif _page == 6:
+		_build_xmas()
+	elif _page == 7:
+		_build_weekly()
 	else:
 		_build_levels()
 
 
 func _build_levels() -> void:
 	_box.add_child(_label("Chọn màn", 52, Color(1.0, 0.75, 0.3)))
-	for i in LevelDB.LEVELS.size():
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 12)
+	_box.add_child(tabs)
+	for t in 2:
+		var b := _button(tr("Màn %d–%d") % [t * 6 + 1, t * 6 + 6], true, func():
+			_tab = t
+			_go(2), 74, 30)
+		if t == _tab:
+			b.add_theme_stylebox_override("normal", _style(Color(0.85, 0.5, 0.08)))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(b)
+	for i in range(_tab * 6, _tab * 6 + 6):
 		_box.add_child(_level_card(i))
 	_box.add_child(_level_card(-1))
 	var gap := Control.new()
@@ -150,7 +176,7 @@ func _build_levels() -> void:
 ## Thẻ màn: ảnh con cá đại diện, tên + mục tiêu, sao hoặc ổ khóa.
 func _level_card(i: int) -> Button:
 	var open := Save.level_unlocked(i)
-	var b := _button("", open, func(): _start(i), 124, 26)
+	var b := _button("", open, func(): _start(i), 112, 26)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if open and i == Save.next_level():  # màn đang tới lượt: viền cam
 		for st in ["normal", "hover"]:
@@ -214,7 +240,7 @@ func _can_buy_something() -> bool:
 
 func _build_home() -> void:
 	var logo_box := Control.new()
-	logo_box.custom_minimum_size = Vector2(0, 340)
+	logo_box.custom_minimum_size = Vector2(0, 270 if Event.xmas() else 320)
 	_box.add_child(logo_box)
 	if ResourceLoader.exists("res://art/logo.png"):
 		var logo := TextureRect.new()
@@ -234,6 +260,8 @@ func _build_home() -> void:
 		logo_box.add_child(_label("Morph Fish", 72, Color(1.0, 0.75, 0.3)))
 
 	_add_lang_button(logo_box)
+	if OS.get_name() == "iOS" or OS.get_cmdline_user_args().has("--rate"):
+		_add_rate_button(logo_box)
 
 	var ep := _label(tr("Điểm tiến hóa: %d") % Save.ep, 38, Color(1.0, 0.92, 0.4))
 	ep.add_theme_color_override("font_outline_color", Color(0.0, 0.1, 0.2, 0.9))
@@ -271,6 +299,19 @@ func _build_home() -> void:
 	var book := _button("SỔ CÁ", true, func(): _go(4), 96, 32)
 	book.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row3.add_child(book)
+	var row4 := HBoxContainer.new()
+	row4.add_theme_constant_override("separation", 12)
+	_box.add_child(row4)
+	var week_text := tr("THỬ THÁCH TUẦN") + ("  ✓" if Save.week_done == LevelDB.week() else "")
+	for item: Array in [[week_text, func(): _go(7)], [tr("MÀU CÁ"), func(): _go(5)]]:
+		var b := _button(item[0], true, item[1], 80, 26)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row4.add_child(b)
+	if Event.xmas():
+		var x := _button(tr("GIÁNG SINH: %d hộp quà") % Save.xmas_gifts, true, func(): _go(6), 80, 30)
+		x.add_theme_stylebox_override("normal", _style(Color(0.75, 0.13, 0.17)))
+		x.add_theme_stylebox_override("hover", _style(Color(0.85, 0.18, 0.22)))
+		_box.add_child(x)
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 14)
 	_box.add_child(spacer)
@@ -555,3 +596,83 @@ func _show_gift() -> void:
 		Sfx.play("gene")
 		layer.queue_free()
 		_refresh(), 130, 40, true))
+
+
+func _build_weekly() -> void:
+	var L := LevelDB.get_level(LevelDB.WEEKLY)
+	var week := LevelDB.week()
+	_box.add_child(_label("Thử thách tuần", 48, Color(1.0, 0.75, 0.3)))
+	_box.add_child(_label(L.name, 40))
+	_box.add_child(_label(LevelDB.goal_text(LevelDB.WEEKLY), 30, Color(1.0, 0.92, 0.4)))
+	var best := Save.week_best if Save.week_seen == week else 0
+	_box.add_child(_label(tr("Kỷ lục tuần này: ăn %d con") % best, 28, Color(0.8, 0.9, 1.0)))
+	var done := Save.week_done == week
+	_box.add_child(_label(tr("Đã nhận thưởng tuần này") if done else tr("Thưởng %d điểm (mỗi tuần một lần)") % LevelDB.WEEKLY_REWARD, 28, Color(0.8, 0.9, 1.0)))
+	_box.add_child(_button("BẮT ĐẦU", true, func(): _start(LevelDB.WEEKLY), 130, 48, true))
+	_back_to_home()
+
+
+func _build_skins() -> void:
+	_box.add_child(_label("Màu cá", 48, Color(1.0, 0.75, 0.3)))
+	_box.add_child(_label(tr("Điểm tiến hóa: %d") % Save.ep, 34, Color(1.0, 0.92, 0.4)))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	_box.add_child(grid)
+	for id: String in Event.SKINS:
+		var price: int = Event.SKINS[id][1]
+		var owned := id == "" or Save.skins.has(id)
+		var note := tr("ĐANG DÙNG") if Save.skin == id else (tr("Đã có") if owned else (tr("Quà Giáng Sinh") if price < 0 else tr("%d điểm") % price))
+		var b := _button("", owned or (price >= 0 and Save.ep >= price), func():
+			Save.buy_skin(id)
+			_refresh(), 190, 26)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if Save.skin == id:
+			b.add_theme_stylebox_override("normal", _style(Color(0.85, 0.5, 0.08)))
+		var pic := TextureRect.new()
+		pic.texture = FishArt.get_tex("fish_player")
+		pic.material = Event.material(id)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.offset_top = 8.0
+		pic.offset_bottom = -78.0
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(pic)
+		var l := _label(tr(Event.SKINS[id][0]) + "\n" + note, 24)
+		l.set_anchors_preset(Control.PRESET_FULL_RECT)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		l.offset_bottom = -14.0
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
+		grid.add_child(b)
+	_back_to_home()
+
+
+func _build_xmas() -> void:
+	_box.add_child(_label("Giáng Sinh", 52, Color(1.0, 0.45, 0.4)))
+	_box.add_child(_label("Bơi vào hộp quà trôi trong mọi màn để nhặt. Sự kiện kéo dài đến hết ngày 5/1.", 28, Color(0.85, 0.93, 1.0)))
+	_box.add_child(_label(tr("Đã nhặt: %d hộp") % Save.xmas_gifts, 40, Color(1.0, 0.92, 0.4)))
+	for i in Event.MILESTONES.size():
+		var m: Array = Event.MILESTONES[i]
+		var done: bool = Save.xmas_gifts >= m[0]
+		var card := _panel(Color(0.12, 0.45, 0.35) if done else Color(0.12, 0.34, 0.52))
+		_box.add_child(card)
+		var text := tr("%d hộp: +%d điểm") % [m[0], m[1]]
+		if i == Event.MILESTONES.size() - 1:
+			text += "\n" + tr("và màu cá Đỏ Giáng Sinh")
+		if done:
+			text += "  ✓"
+		card.add_child(_label(text, 32))
+	_back_to_home()
+
+
+## Đánh giá trên App Store: chỉ là một nút người chơi tự bấm (Apple cấm hộp mời đánh giá tự chế).
+func _add_rate_button(parent: Control) -> void:
+	var b := _button("★", true, func(): OS.shell_open(REVIEW_URL), 70, 36)
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	b.offset_right = 88.0
+	b.offset_bottom = 70.0
+	parent.add_child(b)
