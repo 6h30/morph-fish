@@ -10,7 +10,7 @@ const START_RADIUS := 24.0
 const MAX_SATIETY := 100.0
 
 @export var max_speed := 420.0
-@export var responsiveness := 7.0
+@export var responsiveness := 9.0
 
 var base_radius := START_RADIUS
 var puff_mult := 1.0
@@ -23,6 +23,7 @@ var satiety := MAX_SATIETY
 var is_hunter := true
 var dead := false
 var stun := 0.0
+var boost_t := 0.0  # giây còn bơi nhanh gấp rưỡi (Ngọc Lam)
 var invuln := 0.0
 var in_ink := false  # đang ở trong màn mực
 var eat_ratio := SpeciesDB.EAT_RATIO
@@ -47,7 +48,7 @@ var _dash_t := 0.0
 var _puff_t := 0.0
 var _shock_fx := 0.0
 var _heading := Vector2.RIGHT
-const CRUISE := 0.4
+const CRUISE := 0.5
 var _face_s := 1.0
 var _phase := 0.0
 var hat: SantaHat
@@ -127,7 +128,7 @@ func try_armor() -> bool:
 
 ## To thì chậm: bán kính gấp đôi thì chậm đi khoảng 16%, tối thiểu còn 70% tốc độ.
 func speed_scale() -> float:
-	return clampf(pow(START_RADIUS / base_radius, 0.25), 0.7, 1.0)
+	return clampf(pow(START_RADIUS / base_radius, 0.18), 0.82, 1.0)
 
 
 func eat(prey_radius: float, species: Species = null) -> void:
@@ -173,6 +174,9 @@ func _process(delta: float) -> void:
 		spd *= 1.12
 	if _puff_t > 0.0:
 		spd *= 0.5
+	if boost_t > 0.0:
+		boost_t = maxf(0.0, boost_t - delta)
+		spd *= 1.5
 	var dashing := _dash_t > 0.0
 	if dashing:
 		spd *= 2.6
@@ -191,7 +195,7 @@ func _process(delta: float) -> void:
 		var dist := to_target.length()
 		if dist > 8.0:
 			# Càng gần ngón tay càng chậm để không bị lắc qua lại.
-			var ramp := 60.0 if bot_target != null else 150.0
+			var ramp := 60.0 if bot_target != null else 80.0
 			var slow := 1.0 if dashing else clampf(dist / ramp, 0.0, 1.0)
 			_heading = to_target.normalized()
 			desired = _heading * spd * slow
@@ -201,10 +205,26 @@ func _process(delta: float) -> void:
 	if dashing and desired == Vector2.ZERO:
 		desired = Vector2(facing, 0.0) * spd
 
+	# Chạm đáy/mặt nước/vách: trượt dọc theo vách với đủ tốc độ, đừng đứng im vì ngón tay chỉ xuống.
+	var at_floor := position.y >= world_depth - radius - 1.0
+	var at_top := position.y <= world_top + radius + 1.0
+	var at_left := position.x <= radius + 1.0
+	var at_right := position.x >= world_width - radius - 1.0
+	if (at_floor and desired.y > 0.0) or (at_top and desired.y < 0.0):
+		var along := absf(desired.x)
+		desired = Vector2(signf(desired.x) * maxf(along, desired.length() * 0.9), 0.0) if along > 1.0 else Vector2.ZERO
+	if (at_left and desired.x < 0.0) or (at_right and desired.x > 0.0):
+		var along_y := absf(desired.y)
+		desired = Vector2(0.0, signf(desired.y) * maxf(along_y, desired.length() * 0.9)) if along_y > 1.0 else Vector2.ZERO
+
 	velocity = velocity.lerp(desired, 1.0 - exp(-(14.0 if dashing else responsiveness) * delta))
 	position += velocity * delta
 	position.x = clampf(position.x, radius, world_width - radius)
 	position.y = clampf(position.y, world_top + radius, world_depth - radius)
+	if position.y >= world_depth - radius or position.y <= world_top + radius:
+		velocity.y = 0.0
+	if position.x <= radius or position.x >= world_width - radius:
+		velocity.x = 0.0
 
 	var drain := (1.2 + 0.02 * base_radius) * drain_mult
 	if has_gene(&"stomach"):

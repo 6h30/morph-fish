@@ -64,6 +64,7 @@ var _golden_wait := 1.0
 var _xmas := false
 var _box_wait := 3.0
 var _boxes_run := 0
+var _pickup_wait := 6.0
 
 
 func _ready() -> void:
@@ -71,11 +72,6 @@ func _ready() -> void:
 	Daily.refresh()
 	Event.refresh()
 	_xmas = Event.xmas()
-	var bg := Background.new()
-	bg.world_width = WORLD_WIDTH
-	bg.world_depth = WORLD_DEPTH
-	add_child(bg)
-
 	fish = Fish.new()
 	fish.position = Vector2(WORLD_WIDTH * 0.5, 300.0)
 	fish.world_width = WORLD_WIDTH
@@ -99,6 +95,14 @@ func _ready() -> void:
 	fish.keep = L.get("keep", "")
 	fish.died.connect(_on_player_died)
 	fish.ate.connect(_on_player_ate)
+	# Nền dựng sau khi biết màn chơi, để đáy biển nằm đúng chỗ cá bị chặn (trước đây tường vô hình giữa nước).
+	var bg := Background.new()
+	bg.world_width = WORLD_WIDTH
+	bg.world_depth = WORLD_DEPTH
+	bg.floor_y = band_bottom
+	bg.ceil_y = band_top
+	add_child(bg)
+	move_child(bg, 0)
 	add_child(fish)
 	if not _bot:
 		_apply_meta_upgrades()
@@ -424,6 +428,7 @@ func _process(delta: float) -> void:
 		_check_boss_spawn(depth_m)
 		_update_golden(delta)
 		_update_gifts(delta)
+		_update_pickups(delta)
 		_check_goal()
 		eco.tick(delta)
 		if _bot:
@@ -535,6 +540,54 @@ func _update_gifts(delta: float) -> void:
 	g.position = _random_spot(350.0, 700.0)
 	g.add_to_group("gifts")
 	add_child(g)
+
+
+## Vật phẩm đặc biệt: Ngọc Trai (lớn nhanh), Sò Vàng (no ngay), Ngọc Lam (bơi vút 8 giây).
+## Tối đa 3 món cùng lúc, mỗi ~12 giây có thêm một món.
+func _update_pickups(delta: float) -> void:
+	var items := get_tree().get_nodes_in_group("pickups")
+	for it: Pickup in items:
+		if it.position.distance_to(fish.position) < fish.radius * 1.2 + Pickup.R:
+			it.remove_from_group("pickups")
+			it.queue_free()
+			_collect_pickup(it)
+		elif it.position.distance_to(fish.position) > 1800.0:
+			it.remove_from_group("pickups")
+			it.queue_free()
+	_pickup_wait -= delta
+	if _pickup_wait > 0.0 or items.size() >= 3:
+		return
+	_pickup_wait = 12.0
+	var p := Pickup.new()
+	var roll := randf()
+	p.kind = Pickup.Kind.PEARL if roll < 0.5 else (Pickup.Kind.SHELL if roll < 0.8 else Pickup.Kind.BLUE)
+	p.position = _random_spot(350.0, 700.0)
+	p.add_to_group("pickups")
+	add_child(p)
+
+
+func _collect_pickup(it: Pickup) -> void:
+	_bite_fx(it.position, 50.0)
+	_pulse_fx()
+	match it.kind:
+		Pickup.Kind.PEARL:
+			# Lớn thêm khoảng 9% bán kính, bằng ăn nhiều con cá mồi liền.
+			fish.base_radius = sqrt(fish.base_radius * fish.base_radius * 1.18)
+			fish.satiety = minf(Fish.MAX_SATIETY, fish.satiety + 15.0)
+			Sfx.play("gene", -6.0, 1.3)
+			_announce(tr("Ngọc Trai! Lớn nhanh"))
+		Pickup.Kind.SHELL:
+			fish.satiety = Fish.MAX_SATIETY
+			Sfx.play("gene", -8.0, 1.0)
+			_announce(tr("Sò Vàng! No căng"))
+		Pickup.Kind.BLUE:
+			fish.boost_t = 8.0
+			Sfx.play("gene", -8.0, 1.7)
+			_announce(tr("Ngọc Lam! Bơi vút 8 giây"))
+
+
+func _pulse_fx() -> void:
+	fish._pulse = 1.0
 
 
 func _next_level() -> void:

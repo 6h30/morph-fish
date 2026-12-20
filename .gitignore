@@ -7,3 +7,6 @@ override.cfg
 *.keystore
 *_NGHIEN_CUU.md
 GPT_YEU_CAU_HINH.md
+android/
+keys/
+*.p12

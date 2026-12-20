@@ -5,6 +5,10 @@ config_version=5
 
 config/name="Morph Fish"
 config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.0784, 0.4706, 0.6471, 1)
+boot_splash/image="res://splash.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 

@@ -4,6 +4,8 @@ extends Node2D
 
 var world_width := 1440.0
 var world_depth := 8000.0
+var ceil_y := 0.0  # độ sâu trần đá (0 = màn bắt đầu từ mặt nước, không có trần)
+var floor_y := 8000.0  # độ sâu đáy biển được vẽ; cá không bơi xuống quá chỗ này
 
 const BAND := 100.0
 const SIDE := 1500.0  # vẽ rộng ra hai bên để khi camera thu nhỏ không lộ nền trống
@@ -47,7 +49,6 @@ func _build_art(rng: RandomNumberGenerator) -> void:
 		for k in range(-1, 2):
 			_sprite(rays, Vector2(world_width * 0.5 + k * 1440.0, 560.0), Vector2(2.0, 2.0), Color(1, 1, 1, 0.55))
 	var seabed := _tex("res://art/bg_seabed.png")
-	var floor_y := world_depth
 	if seabed != null:
 		for k in range(-1, 2):
 			_sprite(seabed, Vector2(world_width * 0.5 + k * 1440.0, floor_y - 170.0), Vector2.ONE)
@@ -96,3 +97,23 @@ func _draw() -> void:
 		y += BAND
 	for s in _specks:
 		draw_circle(Vector2(s.x, s.y), s.z, Color(1, 1, 1, 0.25))
+	if ceil_y > 1.0:
+		_draw_ceiling()
+
+
+## Trần đá của màn bắt đầu ở vùng sâu: cho người chơi thấy chỗ cá bị chặn.
+func _draw_ceiling() -> void:
+	var rock := Color(0.04, 0.06, 0.12)
+	draw_rect(Rect2(-SIDE, ceil_y - 900.0, world_width + SIDE * 2.0, 900.0), rock)
+	var pts := PackedVector2Array([Vector2(-SIDE, ceil_y - 900.0)])
+	var x := -SIDE
+	var k := 0
+	while x <= world_width + SIDE:
+		pts.append(Vector2(x, ceil_y + 10.0 + 34.0 * absf(sin(k * 2.399)) + (22.0 if k % 3 == 0 else 0.0)))
+		x += 70.0
+		k += 1
+	pts.append(Vector2(world_width + SIDE, ceil_y - 900.0))
+	draw_colored_polygon(pts, rock)
+	for i in range(1, pts.size() - 1):
+		if i + 1 < pts.size() - 1:
+			draw_line(pts[i], pts[i + 1], Color(0.3, 0.45, 0.6, 0.5), 3.0)

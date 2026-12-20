@@ -103,6 +103,8 @@ const EN := {
 	"Đã nhặt: %d hộp": "Collected: %d gifts", "%d hộp: +%d điểm": "%d gifts: +%d pts",
 	"và màu cá Đỏ Giáng Sinh": "and the Christmas red color",
 	"Quà Giáng Sinh! +%d": "Christmas gift! +%d",
+	"Ngọc Trai! Lớn nhanh": "Pearl! Fast growth", "Sò Vàng! No căng": "Golden clam! Stomach full",
+	"Ngọc Lam! Bơi vút 8 giây": "Blue gem! Swim fast for 8 s",
 	# Menu
 	"Chọn màn": "Levels", "← Quay lại": "← Back", "Lặn vô tận": "Endless dive",
 	"Qua màn 2 để mở": "Beat level 2 to unlock", "Qua màn %d để mở": "Beat level %d to unlock",
