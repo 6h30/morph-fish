@@ -37,7 +37,7 @@ void vertex() {
 }
 void fragment() {
 	vec4 c = texture(tex, UV);
-	if (c.a < 0.5) {
+	if (c.a < 0.1) {
 		discard;
 	}
 	vec3 h = rgb2hsv(c.rgb);
@@ -45,9 +45,6 @@ void fragment() {
 	h.y = clamp(h.y * sat, 0.0, 1.0);
 	h.z = clamp(h.z * val, 0.0, 1.0);
 	vec3 n = normalize(NORMAL);
-	if (n.z < 0.0) {
-		n = -n;
-	}
 	float light = smoothstep(0.1, 0.95, dot(n, normalize(vec3(-0.35, 0.75, 0.6))));
 	float gloss = pow(max(dot(n, normalize(vec3(-0.2, 0.55, 0.8))), 0.0), 24.0);
 	ALBEDO = hsv2rgb(h) * mix(0.66, 1.08, light) + vec3(gloss * 0.16);
@@ -102,7 +99,7 @@ func _ready() -> void:
 		_body_shader.code = BODY_SHADER
 		_flat_shader = Shader.new()
 		_flat_shader.code = FLAT_SHADER
-	var tex := FishArt.get_tex("fish_player")
+	var tex := FishArt.get_tex("fish_player_3d")  # viền đã làm sạch (out/mk_3dtex.py)
 	_mat = ShaderMaterial.new()
 	_mat.shader = _body_shader
 	_mat.set_shader_parameter("tex", tex)
@@ -177,7 +174,7 @@ static func _build_mesh(tex: Texture2D) -> ArrayMesh:
 			var v := float(y) / gh
 			# Thân phồng theo hình bầu dục; vây và đuôi nằm ngoài thì mỏng dẹt.
 			var b := clampf(1.0 - pow((u - 0.61) / 0.41, 2.0) - pow((v - 0.52) / 0.37, 2.0), 0.0, 1.0)
-			var edge := clampf((dist[y * cols + x] - 1.0) / 10.0, 0.0, 1.0)
+			var edge := clampf(dist[y * cols + x] / 10.0, 0.0, 1.0)
 			edge = sqrt(1.0 - (1.0 - edge) * (1.0 - edge))
 			depth[y * cols + x] = maxf(THICK * sqrt(b), 0.022) * edge
 	# Làm mịn bề dày để mặt cá không gợn theo ô lưới.
@@ -189,15 +186,48 @@ static func _build_mesh(tex: Texture2D) -> ArrayMesh:
 				if depth[i] > 0.0:
 					soft[i] = (depth[i] * 4.0 + depth[i - 1] + depth[i + 1] + depth[i - cols] + depth[i + cols]) / 8.0
 		depth = soft
+	# Đỉnh ngay ngoài mép được kéo vào đúng đường viền hình: hai nửa thân khép kín tại đó, viền trơn không răng cưa.
+	var at := PackedVector2Array()
+	at.resize(dist.size())
+	for y in gh + 1:
+		for x in cols:
+			var here := Vector2(float(x) / gw, float(y) / gh)
+			at[y * cols + x] = here
+			if dist[y * cols + x] > 0.0:
+				continue
+			var sum := Vector2.ZERO
+			var n := 0
+			for oy in range(maxi(y - 1, 0), mini(y + 2, gh + 1)):
+				for ox in range(maxi(x - 1, 0), mini(x + 2, cols)):
+					if dist[oy * cols + ox] > 0.0:
+						sum += Vector2(float(ox) / gw, float(oy) / gh)
+						n += 1
+			if n == 0:
+				continue
+			var lo := here  # ngoài hình
+			var hi := sum / n  # trong hình
+			for step in 6:
+				var mid := (lo + hi) * 0.5
+				if img.get_pixel(mini(int(mid.x * iw), iw - 1), mini(int(mid.y * ih), ih - 1)).a > 0.4:
+					hi = mid
+				else:
+					lo = mid
+			at[y * cols + x] = lo
 	for side in [1.0, -1.0]:
 		for y in gh + 1:
 			for x in cols:
 				var i := y * cols + x
 				var dx: float = (depth[y * cols + mini(x + 1, gw)] - depth[y * cols + maxi(x - 1, 0)]) / (2.0 / gw)
 				var dy: float = (depth[mini(y + 1, gh) * cols + x] - depth[maxi(y - 1, 0) * cols + x]) / (2.0 * tall / gh)
-				verts.append(Vector3(float(x) / gw - 0.5, (0.5 - float(y) / gh) * tall, depth[i] * side))
-				normals.append(Vector3(-dx, dy, side).normalized())
-				uvs.append(Vector2(float(x) / gw, float(y) / gh))
+				verts.append(Vector3(at[i].x - 0.5, (0.5 - at[i].y) * tall, depth[i] * side))
+				# Sát mép, pháp tuyến hướng ra ngoài ngay trong mặt phẳng ghép: hai nửa sáng như nhau, không lộ đường nối.
+				var rim := Vector3(
+					dist[y * cols + maxi(x - 3, 0)] - dist[y * cols + mini(x + 3, gw)],
+					dist[mini(y + 3, gh) * cols + x] - dist[maxi(y - 3, 0) * cols + x],
+					side * 0.05).normalized()
+				var inner := Vector3(-dx, dy, side).normalized()
+				normals.append(rim.lerp(inner, smoothstep(0.0, 7.0, dist[i])).normalized())
+				uvs.append(at[i])
 	var idx := PackedInt32Array()
 	for s in 2:
 		var base: int = s * cols * (gh + 1)
@@ -207,7 +237,10 @@ static func _build_mesh(tex: Texture2D) -> ArrayMesh:
 				if dist[a] + dist[a + 1] + dist[a + cols] + dist[a + cols + 1] <= 0.0:
 					continue
 				var p := base + a
-				idx.append_array(PackedInt32Array([p, p + 1, p + cols + 1, p, p + cols + 1, p + cols]))
+				if s == 0:
+					idx.append_array(PackedInt32Array([p, p + 1, p + cols + 1, p, p + cols + 1, p + cols]))
+				else:  # nửa sau quay ngược lại
+					idx.append_array(PackedInt32Array([p, p + cols + 1, p + 1, p, p + cols, p + cols + 1]))
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
