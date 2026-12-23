@@ -30,6 +30,8 @@ var gift_day := ""
 var gift_step := 0
 var skins: Array = [""]  # màu cá đã có
 var skin := ""
+var accs: Array = []  # phụ kiện Giáng Sinh đã mở
+var acc := "auto"
 var xmas_season := 0
 var xmas_gifts := 0
 var week_done := -1  # tuần đã nhận thưởng thử thách
@@ -133,7 +135,7 @@ func save_data() -> void:
 		"lvl_size": lvl_size, "lvl_hunger": lvl_hunger, "lvl_slot": lvl_slot,
 		"tutorial_done": tutorial_done, "muted": muted, "lang": lang, "best_depth": best_depth, "best_size": best_size, "boss_kills": boss_kills, "runs": runs, "stars": stars,
 		"book": book, "mission_day": mission_day, "missions": missions, "gift_day": gift_day, "gift_step": gift_step,
-		"skins": skins, "skin": skin, "xmas_season": xmas_season, "xmas_gifts": xmas_gifts, "week_done": week_done, "week_seen": week_seen, "week_best": week_best,
+		"skins": skins, "skin": skin, "accs": accs, "acc": acc, "xmas_season": xmas_season, "xmas_gifts": xmas_gifts, "week_done": week_done, "week_seen": week_seen, "week_best": week_best,
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
@@ -170,6 +172,8 @@ func load_data() -> void:
 	gift_step = int(d.get("gift_step", 0))
 	skins = d.get("skins", [""])
 	skin = String(d.get("skin", ""))
+	accs = d.get("accs", [])
+	acc = String(d.get("acc", "auto"))
 	xmas_season = int(d.get("xmas_season", 0))
 	xmas_gifts = int(d.get("xmas_gifts", 0))
 	week_done = int(d.get("week_done", -1))

@@ -307,8 +307,8 @@ func _build_home() -> void:
 		var b := _button(item[0], true, item[1], 80, 26)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row4.add_child(b)
-	if Event.xmas():
-		var x := _button(tr("GIÁNG SINH: %d hộp quà") % Save.xmas_gifts, true, func(): _go(6), 80, 30)
+	if Event.xmas() or not Save.accs.is_empty():
+		var x := _button(tr("PHỤ KIỆN GIÁNG SINH: %d hộp quà") % Save.xmas_gifts, true, func(): _go(6), 80, 30)
 		x.add_theme_stylebox_override("normal", _style(Color(0.75, 0.13, 0.17)))
 		x.add_theme_stylebox_override("hover", _style(Color(0.85, 0.18, 0.22)))
 		_box.add_child(x)
@@ -651,20 +651,56 @@ func _build_skins() -> void:
 
 
 func _build_xmas() -> void:
+	Event.unlock_accs()
 	_box.add_child(_label("Giáng Sinh", 52, Color(1.0, 0.45, 0.4)))
-	_box.add_child(_label("Bơi vào hộp quà trôi trong mọi màn để nhặt. Sự kiện kéo dài đến hết ngày 5/1.", 28, Color(0.85, 0.93, 1.0)))
-	_box.add_child(_label(tr("Đã nhặt: %d hộp") % Save.xmas_gifts, 40, Color(1.0, 0.92, 0.4)))
-	for i in Event.MILESTONES.size():
-		var m: Array = Event.MILESTONES[i]
-		var done: bool = Save.xmas_gifts >= m[0]
-		var card := _panel(Color(0.12, 0.45, 0.35) if done else Color(0.12, 0.34, 0.52))
-		_box.add_child(card)
-		var text := tr("%d hộp: +%d điểm") % [m[0], m[1]]
-		if i == Event.MILESTONES.size() - 1:
-			text += "\n" + tr("và màu cá Đỏ Giáng Sinh")
-		if done:
-			text += "  ✓"
-		card.add_child(_label(text, 32))
+
+	# Cá 3D xem trước, tự quay đầu qua lại.
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(0, 260)
+	_box.add_child(stage)
+	var model := Fish3D.new()
+	stage.add_child(model)
+	var t := [0.0]
+	var tw := model.create_tween().set_loops()
+	tw.tween_method(func(v: float):
+		model.position = Vector2(stage.size.x * 0.5, 140.0)
+		model.place(260.0, clampf(sin(v * 0.9) * 2.5, -1.0, 1.0), v * 4.0, 0.12), 0.0, TAU / 0.9 * 2.0, TAU / 0.9 * 2.0)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	_box.add_child(grid)
+	var worn := Event.worn()
+	for id: String in Event.ACCS:
+		var open := Event.unlocked(id)
+		var note := tr("ĐANG ĐEO") if worn == id else ("" if open else tr("Cần %d hộp quà") % Event.ACCS[id][1])
+		var b := _button(tr(Event.ACCS[id][0]) + ("\n" + note if note != "" else ""), open, func():
+			Save.acc = id
+			Save.save_data()
+			for c in _swimmers.get_children():
+				if c is MenuFish and c.model != null:
+					c.model.set_accessory(id)
+			_refresh(), 96, 26)
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if worn == id:
+			b.add_theme_stylebox_override("normal", _style(Color(0.85, 0.5, 0.08)))
+		grid.add_child(b)
+
+	if Event.xmas():
+		_box.add_child(_label(tr("Đã nhặt: %d hộp") % Save.xmas_gifts, 34, Color(1.0, 0.92, 0.4)))
+		_box.add_child(_label("Bơi vào hộp quà trôi trong mọi màn để nhặt. Sự kiện kéo dài đến hết ngày 5/1.", 22, Color(0.85, 0.93, 1.0)))
+		var lines: PackedStringArray = []
+		for i in Event.MILESTONES.size():
+			var m: Array = Event.MILESTONES[i]
+			var line := tr("%d hộp: +%d điểm") % [m[0], m[1]]
+			if i == Event.MILESTONES.size() - 1:
+				line += " " + tr("và màu cá Đỏ Giáng Sinh")
+			if Save.xmas_gifts >= m[0]:
+				line += "  ✓"
+			lines.append(line)
+		_box.add_child(_label("\n".join(lines), 24))
 	_back_to_home()
 
 

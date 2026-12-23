@@ -527,7 +527,11 @@ func _update_gifts(delta: float) -> void:
 			Sfx.play("gene", -10.0, 1.5)
 			if not _bot:
 				var got := Event.collect()
-				_announce(tr("Quà Giáng Sinh! +%d") % (got + Event.GIFT_EP))
+				var acc := Event.unlock_accs()
+				if acc != "":
+					_announce(tr("Mở khóa: %s. Đeo ở màn hình chính!") % tr(acc))
+				else:
+					_announce(tr("Quà Giáng Sinh! +%d") % (got + Event.GIFT_EP))
 		elif box.position.distance_to(fish.position) > 1800.0:
 			box.remove_from_group("gifts")
 			box.queue_free()
@@ -744,7 +748,7 @@ func _update_hints(delta: float) -> void:
 	match _hint_stage:
 		0:
 			if _hint_t > 1.0:
-				_show_hint("Chạm và kéo ngón tay để bơi")
+				_show_hint("Vuốt ở đâu cũng được, cá trượt theo tay")
 				_hint_stage = 1
 				_hint_t = 0.0
 		1:

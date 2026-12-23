@@ -18,6 +18,15 @@ const SKINS := {
 	"noel": ["Đỏ Giáng Sinh", -1, 0.91, 1.3, 1.0],
 }
 
+## Phụ kiện Giáng Sinh: id -> [tên, số hộp quà cần nhặt để mở]. Đã mở thì giữ luôn, mùa sau vẫn đeo được.
+const ACCS := {
+	"": ["Không đeo", 0],
+	"hat": ["Mũ Noel", 1],
+	"scarf": ["Khăn quàng", 3],
+	"antler": ["Sừng tuần lộc", 10],
+	"nose": ["Mũi đỏ", 20],
+}
+
 const SHADER := """
 shader_type canvas_item;
 uniform float hue = 0.0;
@@ -62,10 +71,34 @@ static func refresh() -> void:
 		return
 	var d := Time.get_date_dict_from_system()
 	var season: int = d.year - (1 if d.month == 1 else 0)
+	unlock_accs()  # giữ lại món đã đủ hộp trước khi sang mùa mới đếm lại
 	if Save.xmas_season != season:
 		Save.xmas_season = season
 		Save.xmas_gifts = 0
 		Save.save_data()
+
+
+static func unlocked(id: String) -> bool:
+	return id == "" or (id == "hat" and xmas()) or Save.accs.has(id) or Save.xmas_gifts >= ACCS[id][1]
+
+
+## Phụ kiện đang đeo. Chưa chọn gì thì trong mùa Giáng Sinh cá được đội mũ.
+static func worn() -> String:
+	if Save.acc == "auto":
+		return "hat" if xmas() else ""
+	return Save.acc if ACCS.has(Save.acc) else ""
+
+
+## Ghi lại các phụ kiện đã đủ hộp quà; trả về tên món vừa mở (rỗng nếu không có).
+static func unlock_accs() -> String:
+	var got := ""
+	for id: String in ACCS:
+		if id != "" and not Save.accs.has(id) and Save.xmas_gifts >= ACCS[id][1]:
+			Save.accs.append(id)
+			got = ACCS[id][0]
+	if got != "":
+		Save.save_data()
+	return got
 
 
 ## Nhặt một hộp quà; trả về điểm thưởng mốc vừa đạt (0 nếu chưa tới mốc).

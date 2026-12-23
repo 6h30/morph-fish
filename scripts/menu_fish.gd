@@ -11,7 +11,7 @@ var base_y := 600.0
 var _t := randf() * 10.0
 var _phase := randf() * 6.0
 var _face := 1.0
-var hat: SantaHat
+var model: Fish3D
 
 
 func setup(k: String, r: float, spd: float, y: float, d: float, alpha := 1.0) -> MenuFish:
@@ -29,10 +29,8 @@ func setup(k: String, r: float, spd: float, y: float, d: float, alpha := 1.0) ->
 
 func _ready() -> void:
 	if key == "fish_player":
-		material = Event.material(Save.skin)
-		if Event.xmas():
-			hat = SantaHat.new()
-			add_child(hat)
+		model = Fish3D.new()
+		add_child(model)
 
 
 func _process(delta: float) -> void:
@@ -51,6 +49,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	FishArt.draw(self, radius, _face, 0.0, Color.WHITE, Color.WHITE, Color(0, 0, 0, 0), key, _phase, 0.18)
-	if hat != null:
-		hat.place(radius, _face)
+	if model != null:
+		model.place(radius * 3.3, _face, _phase, 0.16)
+	else:
+		FishArt.draw(self, radius, _face, 0.0, Color.WHITE, Color.WHITE, Color(0, 0, 0, 0), key, _phase, 0.18)

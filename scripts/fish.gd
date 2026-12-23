@@ -1,6 +1,6 @@
 class_name Fish
 extends Node2D
-## Cá của người chơi: bơi về phía ngón tay (hoặc chuột khi thử trên máy tính).
+## Cá của người chơi: trượt theo thao tác vuốt, ngón tay đi bao nhiêu cá đi bấy nhiêu (chuột khi thử trên máy tính).
 ## Ăn cá nhỏ để lớn, ăn một số loài để nhận gen (tối đa 3). To thì chậm và nhanh đói.
 
 signal died(reason: String)
@@ -48,18 +48,48 @@ var _dash_t := 0.0
 var _puff_t := 0.0
 var _shock_fx := 0.0
 var _heading := Vector2.RIGHT
-const CRUISE := 0.5
+const DRAG_GAIN := 1.25  # vuốt 1 cm thì cá đi 1,25 cm
+const FOLLOW := 16.0  # độ bám ngón tay
+var _finger := -1
+var _drag := Vector2.ZERO  # quãng cá còn phải trượt theo ngón tay
 var _face_s := 1.0
 var _phase := 0.0
-var hat: SantaHat
+var model: Fish3D
 
 
 func _ready() -> void:
 	add_to_group("fish")
-	material = Event.material(Save.skin)
-	if Event.xmas():
-		hat = SantaHat.new()
-		add_child(hat)
+	model = Fish3D.new()
+	model.show_behind_parent = true
+	add_child(model)
+
+
+func _input(event: InputEvent) -> void:
+	if dead:
+		return
+	if event is InputEventScreenTouch:
+		_press(event.index, event.position, event.pressed)
+	elif event is InputEventScreenDrag:
+		_slide(event.index, event.relative)
+	elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
+		_press(0, event.position, event.pressed)
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_slide(0, event.relative)
+
+
+func _press(index: int, at: Vector2, pressed: bool) -> void:
+	if pressed:
+		if not (ui_blocker.is_valid() and ui_blocker.call(at)):
+			_finger = index
+			_drag = Vector2.ZERO
+	elif index == _finger:
+		_finger = -1
+
+
+func _slide(index: int, relative: Vector2) -> void:
+	if index == _finger:
+		var world := get_canvas_transform().affine_inverse().basis_xform(relative)
+		_drag = (_drag + world * DRAG_GAIN).limit_length(240.0)
 
 
 # --- Gen -------------------------------------------------------------------
@@ -181,29 +211,21 @@ func _process(delta: float) -> void:
 	if dashing:
 		spd *= 2.6
 
-	var pointing := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	var aim := get_global_mouse_position()
-	if pointing and ui_blocker.is_valid() and ui_blocker.call(get_viewport().get_mouse_position()):
-		pointing = false
-	if bot_target != null:
-		pointing = true
-		aim = bot_target
-
 	var desired := Vector2.ZERO
-	if pointing:
-		var to_target := aim - global_position
-		var dist := to_target.length()
-		if dist > 8.0:
-			# Càng gần ngón tay càng chậm để không bị lắc qua lại.
-			var ramp := 60.0 if bot_target != null else 80.0
-			var slow := 1.0 if dashing else clampf(dist / ramp, 0.0, 1.0)
+	var sliding := false
+	if bot_target != null:
+		var to_target: Vector2 = bot_target - global_position
+		if to_target.length() > 8.0:
 			_heading = to_target.normalized()
-			desired = _heading * spd * slow
-	elif not dashing:
-		# Nhấc tay ra thì cá vẫn thong thả bơi theo hướng cũ, đỡ phải giữ ngón tay mãi.
-		desired = _heading * spd * CRUISE
-	if dashing and desired == Vector2.ZERO:
-		desired = Vector2(facing, 0.0) * spd
+			desired = _heading * spd * (1.0 if dashing else clampf(to_target.length() / 60.0, 0.0, 1.0))
+	elif _drag.length() > 0.5:
+		sliding = true
+		desired = (_drag * FOLLOW).limit_length(spd * (1.0 if dashing else 1.7))
+		_heading = _drag.normalized()
+		if dashing:
+			desired = _heading * spd
+	elif dashing:
+		desired = _heading * spd
 
 	# Chạm đáy/mặt nước/vách: trượt dọc theo vách với đủ tốc độ, đừng đứng im vì ngón tay chỉ xuống.
 	var at_floor := position.y >= world_depth - radius - 1.0
@@ -217,7 +239,12 @@ func _process(delta: float) -> void:
 		var along_y := absf(desired.y)
 		desired = Vector2(0.0, signf(desired.y) * maxf(along_y, desired.length() * 0.9)) if along_y > 1.0 else Vector2.ZERO
 
-	velocity = velocity.lerp(desired, 1.0 - exp(-(14.0 if dashing else responsiveness) * delta))
+	# Đang vuốt thì bám sát ngón tay; hết vuốt thì lướt thêm một chút rồi dừng.
+	if sliding:
+		velocity = desired  # không trễ, nên cá dừng đúng chỗ ngón tay dừng
+	else:
+		velocity = velocity.lerp(desired, 1.0 - exp(-(14.0 if dashing else 5.0 if bot_target == null else responsiveness) * delta))
+	var before := position
 	position += velocity * delta
 	position.x = clampf(position.x, radius, world_width - radius)
 	position.y = clampf(position.y, world_top + radius, world_depth - radius)
@@ -225,6 +252,14 @@ func _process(delta: float) -> void:
 		velocity.y = 0.0
 	if position.x <= radius or position.x >= world_width - radius:
 		velocity.x = 0.0
+	if sliding:
+		var moved := position - before
+		_drag -= moved
+		# Đụng vách thì bỏ phần vuốt dư theo hướng đó, để vuốt ngược lại là cá đi ngay.
+		if absf(moved.x) < 0.01:
+			_drag.x = 0.0
+		if absf(moved.y) < 0.01:
+			_drag.y = 0.0
 
 	var drain := (1.2 + 0.02 * base_radius) * drain_mult
 	if has_gene(&"stomach"):
@@ -234,7 +269,7 @@ func _process(delta: float) -> void:
 		die("Đói quá rồi!")
 		return
 
-	if absf(velocity.x) > 25.0:
+	if absf(velocity.x) > 40.0:
 		facing = signf(velocity.x)
 	rotation = lerp_angle(rotation, clampf(velocity.y / max_speed, -1.0, 1.0) * 0.5 * facing, 1.0 - exp(-8.0 * delta))
 	queue_redraw()
@@ -253,14 +288,10 @@ func _body_color() -> Color:
 
 func _draw() -> void:
 	var speed_ratio := clampf(velocity.length() / max_speed, 0.0, 1.0)
-	var wag := sin(_t * (6.0 + speed_ratio * 10.0)) * (0.25 + speed_ratio * 0.35)
 	var r := radius * (1.0 + 0.12 * _pulse)
-	var body := _body_color()
-	if invuln > 0.0 and int(_t * 12.0) % 2 == 0:
-		body = body.lerp(Color.WHITE, 0.6)
-	FishArt.draw(self, r, _face_s, wag, body, body.lerp(Color.WHITE, 0.5), Color(0.08, 0.12, 0.2), "player", _phase, 0.12 + speed_ratio * 0.22)
-	if hat != null:
-		hat.place(r, _face_s)
+	var w := r * 3.3 * lerpf(1.3, 1.0, clampf((r - 22.0) / 10.0, 0.0, 1.0))
+	model.place(w, _face_s, _phase, 0.1 + speed_ratio * 0.16)
+	model.modulate = Color(1.8, 1.8, 1.8) if invuln > 0.0 and int(_t * 12.0) % 2 == 0 else Color.WHITE
 
 	if puff_mult > 1.15:
 		for i in 14:
